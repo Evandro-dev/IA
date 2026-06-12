@@ -1,0 +1,42 @@
+############################
+# Virtual Environment
+############################
+.venv/
+venv/
+env/
+ENV/
+
+############################
+# Python
+############################
+__pycache__/
+*.py[cod]
+*$py.class
+
+############################
+# Environment variables
+############################
+.env
+.env.*
+!.env.example
+
+############################
+# Local policy artifacts
+############################
+backend/data/policy/models/
+backend/data/policy/*.jsonl
+
+############################
+# Frontend / Build
+############################
+node_modules/
+dist/
+build/
+
+############################
+# Editor / OS
+############################
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

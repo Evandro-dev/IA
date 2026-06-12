@@ -1,0 +1,341 @@
+:root,
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --color-bg: #ffffff;
+  --color-text: #171717;
+  --color-text-muted: #696966;
+  --color-placeholder: #777772;
+  --color-border: rgba(0, 0, 0, 0.12);
+  --color-shadow: rgba(0, 0, 0, 0.08);
+  --focus-ring: #000000;
+
+  --surface-bg: #ffffff;
+  --surface-soft-bg: #f6f6f2;
+  --surface-hover-bg: #ecece6;
+  --surface-elevated-bg: #ffffff;
+  --surface-border: rgba(0, 0, 0, 0.1);
+  --surface-shadow: 0 16px 36px rgba(0, 0, 0, 0.08);
+
+  --composer-bg: #ffffff;
+  --composer-border: rgba(0, 0, 0, 0.1);
+  --composer-shadow: 0 0 18px rgba(0, 0, 0, 0.05);
+
+  --button-primary-bg: #111111;
+  --button-primary-text: #ffffff;
+  --button-disabled-bg: #707070;
+
+  --control-bg: #eeeeea;
+  --control-bg-hover: #ffffff;
+  --control-indicator-bg: #ffffff;
+  --control-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
+  --control-indicator-shadow: 0 0 5px rgba(0, 0, 0, 0.26);
+
+  --plus-left-bg: #111111;
+  --plus-right-bg: var(--attachment-bg, #eeeeea);
+  --plus-icon-color: #ffffff;
+  --plus-text-color: var(--attachment-text, #171717);
+  --plus-border: var(--attachment-border, rgba(0, 0, 0, 0.14));
+  --plus-shadow: rgba(0, 0, 0, 0.08);
+  --plus-inner-top: transparent;
+  --plus-inner-bottom: transparent;
+
+  --attachment-bg: #eeeeea;
+  --attachment-bg-hover: #f5f5f0;
+  --attachment-border: rgba(0, 0, 0, 0.14);
+  --attachment-text: #171717;
+  --attachment-muted: rgba(23, 23, 23, 0.58);
+  --attachment-media-bg: #deded8;
+  --attachment-media-text: #171717;
+  --attachment-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --attachment-action-bg: rgba(255, 255, 255, 0.96);
+  --attachment-action-bg-hover: #ffffff;
+  --attachment-action-text: #111111;
+  --attachment-action-border: rgba(0, 0, 0, 0.12);
+  --attachment-danger-bg: rgba(255, 255, 255, 0.96);
+  --attachment-danger-bg-hover: #ffffff;
+  --attachment-danger-text: #111111;
+
+  --archive-bg: #f7f7f3;
+  --archive-text: #171717;
+  --archive-muted: rgba(23, 23, 23, 0.62);
+  --archive-border: rgba(0, 0, 0, 0.12);
+  --archive-arrow-bg: #111111;
+  --archive-arrow-text: #ffffff;
+  --archive-fade-start: rgba(247, 247, 243, 0);
+  --archive-fade-end: rgba(247, 247, 243, 1);
+  --archive-fade-width: 20px;
+  --archive-doc-badge: rgba(0, 0, 0, 0.08);
+  --archive-doc-text: #171717;
+
+  --sidepanel-bg: #ffffff;
+  --sidepanel-text: #171717;
+  --sidepanel-muted: rgba(23, 23, 23, 0.64);
+  --sidepanel-border: rgba(0, 0, 0, 0.1);
+  --sidepanel-soft-bg: rgba(0, 0, 0, 0.035);
+  --sidepanel-soft-bg-hover: rgba(0, 0, 0, 0.055);
+  --sidepanel-strong-bg: #171717;
+  --sidepanel-strong-text: #ffffff;
+  --sidepanel-overlay: rgba(0, 0, 0, 0.45);
+  --sidepanel-shadow: -12px 0 24px rgba(0, 0, 0, 0.08);
+
+  --app-codeblock-header-bg: rgba(255, 255, 255, 0.96);
+  --app-codeblock-body-bg: #f7f7f3;
+  --app-codeblock-border-color: rgba(0, 0, 0, 0.09);
+  --app-codeblock-separator: rgba(0, 0, 0, 0.06);
+  --app-codeblock-text: #171717;
+  --app-codeblock-muted: rgba(23, 23, 23, 0.58);
+  --app-codeblock-button-hover: rgba(0, 0, 0, 0.06);
+  --app-codeblock-scrollbar: rgba(0, 0, 0, 0.22);
+  --app-codeblock-scrollbar-hover: rgba(0, 0, 0, 0.32);
+
+  --doc-viewer-bg: #ffffff;
+  --doc-viewer-text: #171717;
+  --doc-viewer-border: rgba(0, 0, 0, 0.08);
+  --doc-viewer-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+  --doc-viewer-scrollbar: rgba(0, 0, 0, 0.25);
+
+  --remove-btn-image-bg: #111111;
+  --remove-btn-image-svg: #ffffff;
+  --remove-btn-archive-bg: #ffffff;
+  --remove-btn-archive-svg: #666666;
+
+  --tooltip-bg: #111111;
+  --tooltip-text: #ffffff;
+
+  --image-viewer-overlay: rgba(0, 0, 0, 0.86);
+  --image-viewer-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+
+  --dictation-overlay-bg: rgba(255, 255, 255, 0.88);
+  --dictation-control-text: #111111;
+  --dictation-dot-active: #111111;
+  --dictation-dot-idle: #d1d1cd;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --color-bg: #000000;
+    --color-text: #f4f4ef;
+    --color-text-muted: #c9c8c0;
+    --color-placeholder: #b8b7af;
+    --color-border: rgba(255, 255, 255, 0.1);
+    --color-shadow: rgba(0, 0, 0, 0.38);
+    --focus-ring: #ffffff;
+
+    --surface-bg: #252525;
+    --surface-soft-bg: #30302f;
+    --surface-hover-bg: #3a3a38;
+    --surface-elevated-bg: #2f302f;
+    --surface-border: rgba(255, 255, 255, 0.1);
+    --surface-shadow: none;
+
+    --composer-bg: #2f302f;
+    --composer-border: rgba(255, 255, 255, 0.06);
+    --composer-shadow: none;
+
+    --button-primary-bg: #f4f3ed;
+    --button-primary-text: #111111;
+    --button-disabled-bg: #73736f;
+
+    --control-bg: rgba(255, 255, 255, 0.12);
+    --control-bg-hover: rgba(255, 255, 255, 0.18);
+    --control-indicator-bg: rgba(255, 255, 255, 0.14);
+    --control-shadow: none;
+    --control-indicator-shadow: none;
+
+    --plus-left-bg: var(--attachment-media-bg, #3f403f);
+    --plus-right-bg: var(--attachment-bg, #d2d1c9);
+    --plus-icon-color: var(--attachment-media-text, #f4f3ed);
+    --plus-text-color: var(--attachment-text, #171717);
+    --plus-border: var(--attachment-border, rgba(0, 0, 0, 0.74));
+    --plus-shadow: rgba(0, 0, 0, 0.24);
+    --plus-inner-top: transparent;
+    --plus-inner-bottom: transparent;
+
+    --attachment-bg: #d2d1c9;
+    --attachment-bg-hover: #dddcd5;
+    --attachment-border: rgba(0, 0, 0, 0.74);
+    --attachment-text: #171717;
+    --attachment-muted: rgba(23, 23, 23, 0.56);
+    --attachment-media-bg: #3f403f;
+    --attachment-media-text: #f4f3ed;
+    --attachment-shadow: 0 2px 5px rgba(0, 0, 0, 0.24);
+    --attachment-action-bg: rgba(255, 255, 255, 0.96);
+    --attachment-action-bg-hover: #ffffff;
+    --attachment-action-text: #111111;
+    --attachment-action-border: rgba(0, 0, 0, 0.12);
+    --attachment-danger-bg: rgba(255, 255, 255, 0.96);
+    --attachment-danger-bg-hover: #ffffff;
+    --attachment-danger-text: #111111;
+
+    --archive-bg: #d2d1c9;
+    --archive-text: #171717;
+    --archive-muted: rgba(23, 23, 23, 0.56);
+    --archive-border: rgba(0, 0, 0, 0.3);
+    --archive-arrow-bg: #3f403f;
+    --archive-arrow-text: #f4f3ed;
+    --archive-fade-start: rgba(210, 209, 201, 0);
+    --archive-fade-end: rgba(210, 209, 201, 1);
+    --archive-fade-width: 16px;
+    --archive-doc-badge: rgba(0, 0, 0, 0.1);
+    --archive-doc-text: #171717;
+
+    --sidepanel-bg: #252525;
+    --sidepanel-text: #f4f3ed;
+    --sidepanel-muted: rgba(244, 243, 237, 0.64);
+    --sidepanel-border: rgba(255, 255, 255, 0.1);
+    --sidepanel-soft-bg: rgba(255, 255, 255, 0.08);
+    --sidepanel-soft-bg-hover: rgba(255, 255, 255, 0.12);
+    --sidepanel-strong-bg: #f4f3ed;
+    --sidepanel-strong-text: #111111;
+    --sidepanel-overlay: rgba(0, 0, 0, 0.58);
+    --sidepanel-shadow: -12px 0 28px rgba(0, 0, 0, 0.36);
+
+    --app-codeblock-header-bg: rgba(47, 48, 47, 0.96);
+    --app-codeblock-body-bg: #1f201f;
+    --app-codeblock-border-color: rgba(255, 255, 255, 0.1);
+    --app-codeblock-separator: rgba(255, 255, 255, 0.08);
+    --app-codeblock-text: #f4f3ed;
+    --app-codeblock-muted: rgba(244, 243, 237, 0.58);
+    --app-codeblock-button-hover: rgba(255, 255, 255, 0.1);
+    --app-codeblock-scrollbar: rgba(255, 255, 255, 0.24);
+    --app-codeblock-scrollbar-hover: rgba(255, 255, 255, 0.34);
+
+    --doc-viewer-bg: #1f201f;
+    --doc-viewer-text: #f4f3ed;
+    --doc-viewer-border: rgba(255, 255, 255, 0.1);
+    --doc-viewer-shadow: none;
+    --doc-viewer-scrollbar: rgba(255, 255, 255, 0.28);
+
+    --remove-btn-image-bg: #111111;
+    --remove-btn-image-svg: #ffffff;
+    --remove-btn-archive-bg: #3f403f;
+    --remove-btn-archive-svg: #f4f3ed;
+
+    --tooltip-bg: #f4f3ed;
+    --tooltip-text: #111111;
+
+    --image-viewer-overlay: rgba(0, 0, 0, 0.88);
+    --image-viewer-shadow: 0 8px 30px rgba(0, 0, 0, 0.54);
+
+    --dictation-overlay-bg: rgba(47, 48, 47, 0.92);
+    --dictation-control-text: #f4f3ed;
+    --dictation-dot-active: #f4f3ed;
+    --dictation-dot-idle: rgba(244, 243, 237, 0.28);
+  }
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #000000;
+  --color-text: #f4f4ef;
+  --color-text-muted: #c9c8c0;
+  --color-placeholder: #b8b7af;
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-shadow: rgba(0, 0, 0, 0.38);
+  --focus-ring: #ffffff;
+
+  --surface-bg: #252525;
+  --surface-soft-bg: #30302f;
+  --surface-hover-bg: #3a3a38;
+  --surface-elevated-bg: #2f302f;
+  --surface-border: rgba(255, 255, 255, 0.1);
+  --surface-shadow: none;
+
+  --composer-bg: #2f302f;
+  --composer-border: rgba(255, 255, 255, 0.06);
+  --composer-shadow: none;
+
+  --button-primary-bg: #f4f3ed;
+  --button-primary-text: #111111;
+  --button-disabled-bg: #73736f;
+
+  --control-bg: rgba(255, 255, 255, 0.12);
+  --control-bg-hover: rgba(255, 255, 255, 0.18);
+  --control-indicator-bg: rgba(255, 255, 255, 0.14);
+  --control-shadow: none;
+  --control-indicator-shadow: none;
+
+  --plus-left-bg: var(--attachment-media-bg, #3f403f);
+  --plus-right-bg: var(--attachment-bg, #d2d1c9);
+  --plus-icon-color: var(--attachment-media-text, #f4f3ed);
+  --plus-text-color: var(--attachment-text, #171717);
+  --plus-border: var(--attachment-border, rgba(0, 0, 0, 0.74));
+  --plus-shadow: rgba(0, 0, 0, 0.24);
+  --plus-inner-top: transparent;
+  --plus-inner-bottom: transparent;
+
+  --attachment-bg: #d2d1c9;
+  --attachment-bg-hover: #dddcd5;
+  --attachment-border: rgba(0, 0, 0, 0.74);
+  --attachment-text: #171717;
+  --attachment-muted: rgba(23, 23, 23, 0.56);
+  --attachment-media-bg: #3f403f;
+  --attachment-media-text: #f4f3ed;
+  --attachment-shadow: 0 2px 5px rgba(0, 0, 0, 0.24);
+  --attachment-action-bg: rgba(255, 255, 255, 0.96);
+  --attachment-action-bg-hover: #ffffff;
+  --attachment-action-text: #111111;
+  --attachment-action-border: rgba(0, 0, 0, 0.12);
+  --attachment-danger-bg: rgba(255, 255, 255, 0.96);
+  --attachment-danger-bg-hover: #ffffff;
+  --attachment-danger-text: #111111;
+
+  --archive-bg: #d2d1c9;
+  --archive-text: #171717;
+  --archive-muted: rgba(23, 23, 23, 0.56);
+  --archive-border: rgba(0, 0, 0, 0.3);
+  --archive-arrow-bg: #3f403f;
+  --archive-arrow-text: #f4f3ed;
+  --archive-fade-start: rgba(210, 209, 201, 0);
+  --archive-fade-end: rgba(210, 209, 201, 1);
+  --archive-fade-width: 16px;
+  --archive-doc-badge: rgba(0, 0, 0, 0.1);
+  --archive-doc-text: #171717;
+
+  --sidepanel-bg: #252525;
+  --sidepanel-text: #f4f3ed;
+  --sidepanel-muted: rgba(244, 243, 237, 0.64);
+  --sidepanel-border: rgba(255, 255, 255, 0.1);
+  --sidepanel-soft-bg: rgba(255, 255, 255, 0.08);
+  --sidepanel-soft-bg-hover: rgba(255, 255, 255, 0.12);
+  --sidepanel-strong-bg: #f4f3ed;
+  --sidepanel-strong-text: #111111;
+  --sidepanel-overlay: rgba(0, 0, 0, 0.58);
+  --sidepanel-shadow: -12px 0 28px rgba(0, 0, 0, 0.36);
+
+  --app-codeblock-header-bg: rgba(47, 48, 47, 0.96);
+  --app-codeblock-body-bg: #1f201f;
+  --app-codeblock-border-color: rgba(255, 255, 255, 0.1);
+  --app-codeblock-separator: rgba(255, 255, 255, 0.08);
+  --app-codeblock-text: #f4f3ed;
+  --app-codeblock-muted: rgba(244, 243, 237, 0.58);
+  --app-codeblock-button-hover: rgba(255, 255, 255, 0.1);
+  --app-codeblock-scrollbar: rgba(255, 255, 255, 0.24);
+  --app-codeblock-scrollbar-hover: rgba(255, 255, 255, 0.34);
+
+  --doc-viewer-bg: #1f201f;
+  --doc-viewer-text: #f4f3ed;
+  --doc-viewer-border: rgba(255, 255, 255, 0.1);
+  --doc-viewer-shadow: none;
+  --doc-viewer-scrollbar: rgba(255, 255, 255, 0.28);
+
+  --remove-btn-image-bg: #111111;
+  --remove-btn-image-svg: #ffffff;
+  --remove-btn-archive-bg: #3f403f;
+  --remove-btn-archive-svg: #f4f3ed;
+
+  --tooltip-bg: #f4f3ed;
+  --tooltip-text: #111111;
+
+  --image-viewer-overlay: rgba(0, 0, 0, 0.88);
+  --image-viewer-shadow: 0 8px 30px rgba(0, 0, 0, 0.54);
+
+  --dictation-overlay-bg: rgba(47, 48, 47, 0.92);
+  --dictation-control-text: #f4f3ed;
+  --dictation-dot-active: #f4f3ed;
+  --dictation-dot-idle: rgba(244, 243, 237, 0.28);
+}

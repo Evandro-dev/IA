@@ -1,0 +1,153 @@
+:root {
+  --plus-menu-height: 24px;
+  --plus-menu-radius: 25px;
+  --plus-option-gap: 3px;
+
+  --plus-icon-size: 16px;
+  --plus-icon-bg-size: 24px;
+
+  --plus-text-size: 13px;
+  --plus-text-padding: 4px 8px 4px 4px;
+}
+
+.plus-menu-panel {
+  position: relative;
+  width: 100%;
+  height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--plus-option-gap);
+  background: transparent;
+  border-radius: var(--plus-menu-radius) var(--plus-menu-radius) 0 0;
+  z-index: 1;
+}
+
+.input-area:has(#plus-menu-toggle:checked) .plus-menu-panel {
+  height: var(--plus-menu-height);
+  padding: 0 14px 11px 10px;
+  overflow: visible;
+}
+
+.input-area:has(.file-preview.active) .plus-menu-panel {
+  order: 2;
+}
+
+.input-area:not(:has(.file-preview.active)) .plus-menu-panel {
+  order: 1;
+}
+
+.plus-menu-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--plus-menu-height);
+  padding: 0;
+  border: 0;
+  background: var(--plus-left-bg);
+  border-radius: var(--plus-menu-radius);
+  cursor: pointer;
+  overflow: visible;
+  box-sizing: border-box;
+  box-shadow:
+    0 0 0 1px var(--plus-border),
+    0 2px 5px var(--plus-shadow, transparent);
+}
+
+.plus-menu-option::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: var(--plus-icon-bg-size);
+  width: auto;
+  background: var(--plus-right-bg);
+  border-radius: 0 var(--plus-menu-radius) var(--plus-menu-radius) 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.plus-menu-icon {
+  width: var(--plus-icon-bg-size);
+  height: var(--plus-icon-bg-size);
+  min-width: var(--plus-icon-bg-size);
+  display: grid;
+  place-items: center;
+  z-index: 2;
+}
+
+.plus-menu-icon svg {
+  width: var(--plus-icon-size);
+  height: var(--plus-icon-size);
+  color: var(--plus-icon-color);
+  display: block;
+}
+
+.plus-menu-text {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  font-size: var(--plus-text-size);
+  font-weight: 400;
+  color: var(--plus-text-color);
+  padding: var(--plus-text-padding);
+  white-space: nowrap;
+  z-index: 2;
+  line-height: 1;
+}
+
+.plus-menu-button {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  z-index: 10;
+}
+
+.input-area:has(#plus-menu-toggle:focus-visible) .plus-menu-button,
+.plus-menu-button:focus-visible,
+.plus-menu-option:focus-visible {
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: 2px !important;
+}
+
+.input-area:has(#plus-menu-toggle:focus-visible) .plus-menu-button,
+.plus-menu-button:focus-visible,
+.plus-menu-option:focus-visible {
+  z-index: 20;
+}
+
+.input-area:has(#plus-menu-toggle:focus-visible) .plus-menu-button {
+  background: var(--control-bg-hover);
+}
+
+.input-area:has(#plus-menu-toggle:checked) .plus-menu-button svg {
+  transform: rotate(45deg);
+}
+
+.input-area:has(#plus-menu-toggle:checked) .plus-menu-button {
+  background: var(--control-bg-hover);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --plus-icon-bg-size: 22px;
+    --plus-text-size: 12px;
+    --plus-text-padding: 3px 6px 3px 4px;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --plus-icon-bg-size: 20px;
+    --plus-text-size: 11px;
+  }
+}

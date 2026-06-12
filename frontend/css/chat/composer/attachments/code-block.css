@@ -1,0 +1,375 @@
+.markdown-body pre.code-block,
+.markdown-body pre.codeblock,
+pre.code-block,
+pre.codeblock {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  white-space: normal;
+  font: inherit;
+  color: inherit;
+}
+
+.code-block {
+  --codeblock-sticky-top: 8px;
+  --codeblock-radius: 24px;
+  --codeblock-header-bg: var(
+    --app-codeblock-header-bg,
+    rgba(255, 255, 255, 0.96)
+  );
+  --codeblock-body-bg: var(--app-codeblock-body-bg, #f7f7f3);
+  --codeblock-border: var(--app-codeblock-border-color, rgba(0, 0, 0, 0.08));
+  --codeblock-sep: var(--app-codeblock-separator, rgba(0, 0, 0, 0.06));
+
+  --codeblock-disabled-fg: var(--app-codeblock-muted, rgba(0, 0, 0, 0.38));
+  --codeblock-disabled-bg: color-mix(
+    in srgb,
+    var(--codeblock-header-bg) 86%,
+    transparent
+  );
+  --codeblock-disabled-border: var(--codeblock-border);
+
+  white-space: normal;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+
+.code-block .codeblock-outer {
+  width: 100%;
+  margin: 10px 0;
+}
+
+.code-block .codeblock-frame {
+  position: relative;
+  isolation: isolate;
+
+  border: 1px solid var(--codeblock-border);
+  border-radius: var(--codeblock-radius);
+
+  background: var(--codeblock-body-bg);
+
+  overflow: visible;
+
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+
+.code-block .codeblock-sticky {
+  position: sticky;
+  top: var(--codeblock-sticky-top);
+  z-index: 8;
+
+  background: transparent;
+  pointer-events: none;
+}
+
+.code-block .codeblock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  min-height: 48px;
+  padding: 6px 10px 6px 14px;
+
+  border: 1px solid var(--codeblock-border);
+  border-bottom-color: var(--codeblock-sep);
+  border-radius: 999px;
+
+  background: var(--codeblock-header-bg);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.7) inset;
+
+  pointer-events: auto;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.code-block .codeblock-titleleft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.code-block .codeblock-titleicon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.code-block .codeblock-titleicon svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  color: var(--app-codeblock-text, var(--color-text));
+  transition:
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.code-block .codeblock-langtext {
+  font:
+    600 14px/1.2 system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Arial,
+    sans-serif;
+  color: var(--app-codeblock-text, var(--color-text));
+  min-width: 0;
+
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition:
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.code-block .codeblock-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.code-block .codeblock-copy {
+  display: inline-grid;
+  place-items: center;
+
+  width: 36px;
+  height: 36px;
+
+  border: none;
+  background: transparent;
+  border-radius: 999px;
+
+  color: var(--app-codeblock-text, var(--color-text));
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease,
+    opacity 0.15s ease,
+    color 0.15s ease;
+}
+
+.code-block .codeblock-copy svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.code-block .codeblock-copy:not([disabled]):not([aria-disabled="true"]):hover {
+  background: var(--app-codeblock-button-hover, rgba(0, 0, 0, 0.06));
+}
+
+.code-block .codeblock-copy:not([disabled]):not([aria-disabled="true"]):active {
+  transform: scale(0.96);
+}
+
+.code-block .codeblock-copy:focus-visible {
+  outline: 2px solid var(--app-codeblock-text, var(--color-text));
+  outline-offset: 2px;
+}
+
+.code-block.is-streaming .codeblock-header,
+.code-block[data-streaming="true"] .codeblock-header {
+  background: var(--codeblock-disabled-bg);
+  border-color: var(--codeblock-disabled-border);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.05),
+    0 0 0 1px rgba(0, 0, 0, 0.015) inset;
+}
+
+.code-block.is-streaming .codeblock-titleicon svg,
+.code-block[data-streaming="true"] .codeblock-titleicon svg,
+.code-block.is-streaming .codeblock-langtext,
+.code-block[data-streaming="true"] .codeblock-langtext,
+.code-block .codeblock-copy[disabled],
+.code-block .codeblock-copy[aria-disabled="true"],
+.code-block[data-streaming="true"] .codeblock-copy,
+.code-block.is-streaming .codeblock-copy {
+  color: var(--codeblock-disabled-fg);
+  opacity: 1;
+}
+
+.code-block .codeblock-copy[disabled],
+.code-block .codeblock-copy[aria-disabled="true"],
+.code-block[data-streaming="true"] .codeblock-copy,
+.code-block.is-streaming .codeblock-copy {
+  cursor: not-allowed;
+}
+
+.code-block .codeblock-copy[disabled]:hover,
+.code-block .codeblock-copy[aria-disabled="true"]:hover,
+.code-block[data-streaming="true"] .codeblock-copy:hover,
+.code-block.is-streaming .codeblock-copy:hover {
+  background: transparent;
+}
+
+.code-block .codeblock-copy[disabled]:active,
+.code-block .codeblock-copy[aria-disabled="true"]:active,
+.code-block[data-streaming="true"] .codeblock-copy:active,
+.code-block.is-streaming .codeblock-copy:active {
+  transform: none;
+}
+
+.code-block .codeblock-body {
+  position: relative;
+  margin-top: -18px;
+
+  border-radius: var(--codeblock-radius);
+  overflow: hidden;
+
+  background: transparent;
+}
+
+.code-block .codeblock-bodyrow {
+  display: flex;
+  max-width: 100%;
+}
+
+.code-block .codeblock-pre {
+  margin: 0;
+  padding: 30px 14px 12px;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  background: transparent;
+  border: 0;
+  border-radius: var(--codeblock-radius);
+
+  color: var(--app-codeblock-text, var(--color-text));
+  white-space: pre;
+  font:
+    0.875rem/1.45 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    "Liberation Mono",
+    "Courier New",
+    monospace;
+  -webkit-font-smoothing: antialiased;
+
+  width: 100%;
+  max-height: none;
+  height: auto;
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-codeblock-scrollbar, rgba(0, 0, 0, 0.22))
+    transparent;
+}
+
+.code-block .codeblock-code {
+  white-space: pre;
+}
+
+.code-block .codeblock-pre::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.code-block .codeblock-pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.code-block .codeblock-pre::-webkit-scrollbar-thumb {
+  background: var(--app-codeblock-scrollbar, rgba(0, 0, 0, 0.22));
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.code-block .codeblock-pre::-webkit-scrollbar-thumb:hover {
+  background: var(--app-codeblock-scrollbar-hover, rgba(0, 0, 0, 0.32));
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.sidepanel-host > .markdown-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidepanel-host > pre.code-block,
+.sidepanel-host > pre.codeblock,
+.sidepanel-host > .markdown-body pre.code-block,
+.sidepanel-host > .markdown-body pre.codeblock {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidepanel-host .code-block {
+  --codeblock-sticky-top: 0px;
+}
+
+.sidepanel-host .code-block .codeblock-outer {
+  margin: 0;
+  padding-top: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.sidepanel-host .code-block .codeblock-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+  padding: 0;
+}
+
+.sidepanel-host .code-block .codeblock-sticky {
+  top: 0;
+  padding: 0;
+}
+
+.sidepanel-host .code-block .codeblock-body {
+  flex: 1 1 auto;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  margin-top: -18px;
+  border-radius: var(--codeblock-radius);
+}
+
+.sidepanel-host .code-block .codeblock-bodyrow {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.sidepanel-host .code-block .codeblock-pre {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+
+  padding-top: 30px;
+  border-radius: var(--codeblock-radius);
+}

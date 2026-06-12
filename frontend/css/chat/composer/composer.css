@@ -1,0 +1,203 @@
+:root {
+  --max-width: 800px;
+  --border-radius: 30px;
+  --transition-speed: 0.2s;
+  --input-width: calc(100% - 40px);
+
+  --input-min-height: 28px;
+  --textarea-max-height: min(45vh, 420px);
+
+  --container-pad-x: 0;
+  --container-pad-y: 13px;
+
+  --composer-gap-bottom: 20px;
+}
+
+.composer-bar {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  z-index: 20;
+
+  padding-bottom: calc(var(--composer-gap-bottom) + env(safe-area-inset-bottom, 0px));
+}
+
+.composer-pad {
+  padding-inline: var(--thread-content-margin);
+}
+
+.composer-inner {
+  max-width: var(--thread-content-max-width);
+  margin-inline: auto;
+}
+
+.input-area {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  top: auto;
+  margin: 0;
+
+  width: 100%;
+  max-width: none;
+  max-height: 90vh;
+
+  background: var(--composer-bg);
+  border-radius: var(--border-radius);
+  box-shadow: var(--composer-shadow);
+  border: 1px solid var(--composer-border);
+
+  overflow: hidden;
+  padding: var(--container-pad-y) var(--container-pad-x) 0 var(--container-pad-x);
+
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  z-index: 2;
+
+  transition: none;
+
+  anchor-name: --input-card;
+}
+
+.input-area:has(.mode-toggle-container:hover),
+.input-area:has(.mode-toggle-container:focus-within),
+.input-area:has(.mode-toggle-container[data-expanded]),
+.input-area:has(#plus-menu-toggle:checked),
+.input-area:has(#plus-menu-toggle:focus-visible),
+.input-area:has(.plus-menu-button:focus-visible),
+.input-area:has(.plus-menu-option:focus-visible) {
+  overflow: visible;
+}
+
+.input-content {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.input-area:has(#plus-menu-toggle:checked) .file-preview {
+  order: 3;
+}
+
+.input-area:has(#plus-menu-toggle:checked) .textarea-shell {
+  order: 4;
+}
+
+.input-area:has(#plus-menu-toggle:checked) .input-buttons {
+  order: 5;
+}
+
+.input-area .file-preview {
+  width: 100%;
+  padding: 0 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  opacity: 0;
+  transition: opacity var(--transition-speed) ease;
+  z-index: 1;
+  margin-bottom: 0;
+  order: 2;
+  box-sizing: border-box;
+}
+
+.input-area .file-preview.active {
+  opacity: 1;
+  margin-bottom: 2px;
+  margin-top: -3px;
+}
+
+.textarea-shell {
+  width: 100%;
+  order: 3;
+  box-sizing: border-box;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+
+  padding: 3px 0 3px 10px;
+  line-height: 1.2;
+
+  background: transparent;
+  color: var(--color-text);
+
+  border: 0;
+  outline: 0;
+  font-size: 1rem;
+  box-sizing: border-box;
+
+  field-sizing: content;
+  min-block-size: var(--input-min-height);
+  max-block-size: var(--textarea-max-height);
+  overflow-y: auto;
+  overflow-x: hidden;
+  resize: none;
+
+  scrollbar-gutter: stable;
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+textarea::-webkit-scrollbar {
+  width: 8px;
+}
+
+textarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+textarea::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+textarea::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
+}
+
+textarea::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+textarea::-webkit-resizer {
+  background: transparent;
+}
+
+@supports (min-block-size: calc(1lh + 6px)) {
+  textarea {
+    min-block-size: calc(1lh + 6px);
+  }
+}
+
+.input-buttons {
+  position: relative;
+  height: 60px;
+  padding: 0 16px;
+  margin-top: -9.4px;
+  padding-bottom: 6px;
+  box-sizing: border-box;
+  order: 4;
+}
+
+body:not(:has(#chat-feed .chat-message)) .composer-bar {
+  position: fixed;
+  top: 40%;
+  bottom: auto;
+  left: 0;
+}
+
+body:has(#chat-feed .chat-message) .composer-bar {
+  position: sticky;
+  top: auto;
+  bottom: 0;
+}

@@ -1,0 +1,126 @@
+body,
+.page-container {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.input-area {
+  background: var(--composer-bg);
+  border-color: var(--composer-border);
+  box-shadow: var(--composer-shadow);
+}
+
+.input-area .file-label,
+.input-area .microphone-button,
+.mode-toggle-button,
+.mode-option {
+  color: var(--color-text);
+}
+
+.mode-toggle-container {
+  background-color: var(--control-bg);
+  box-shadow: var(--control-shadow);
+}
+
+.mode-toggle-container .mode-indicator {
+  background: var(--control-indicator-bg);
+  box-shadow: var(--control-indicator-shadow);
+}
+
+.mode-option:hover::before,
+.input-area .microphone-button:hover,
+.input-area:has(#plus-menu-toggle:checked) .plus-menu-button {
+  background-color: var(--control-bg-hover);
+}
+
+.plus-menu-option::before {
+  background: var(--plus-left-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--plus-border),
+    inset 0 1px 0 var(--plus-inner-top),
+    inset 0 -1px 0 var(--plus-inner-bottom);
+}
+
+.plus-menu-option::after {
+  background: var(--plus-right-bg);
+}
+
+.plus-menu-icon,
+.plus-menu-icon svg {
+  color: var(--plus-icon-color);
+}
+
+.plus-menu-text {
+  color: var(--plus-text-color);
+}
+
+.archive-preview {
+  --bg: var(--archive-bg);
+  --text: var(--archive-text);
+  --muted: var(--archive-muted);
+  --border: var(--archive-border);
+  --arrow-bg: var(--archive-arrow-bg);
+  --fade-w: var(--archive-fade-width);
+  background: var(--archive-bg);
+  color: var(--archive-text);
+}
+
+.archive-preview .archive-title {
+  color: var(--archive-text);
+}
+
+.archive-preview .archive-type {
+  color: var(--archive-muted);
+}
+
+.archive-preview .archive-docsvg .archive-docbadge {
+  fill: var(--archive-doc-badge);
+}
+
+.archive-preview .archive-docsvg .archive-doctext {
+  fill: var(--archive-doc-text);
+}
+
+.archive-preview .archive-arrow-bg {
+  background: var(--archive-arrow-bg);
+}
+
+.archive-preview .archive-arrow,
+.archive-preview .archive-arrow svg {
+  color: var(--archive-arrow-text);
+}
+
+.remove-btn--image {
+  background: var(--remove-btn-image-bg);
+}
+
+.remove-btn--image svg {
+  stroke: var(--remove-btn-image-svg);
+}
+
+.remove-btn--archive {
+  background: var(--remove-btn-archive-bg);
+}
+
+.remove-btn--archive svg {
+  stroke: var(--remove-btn-archive-svg);
+}
+
+textarea:focus,
+textarea:focus-visible,
+.input-area textarea:focus,
+.input-area textarea:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .archive-preview {
+    box-shadow: none;
+  }
+}
+
+html[data-theme="dark"] .archive-preview {
+  box-shadow: none;
+}

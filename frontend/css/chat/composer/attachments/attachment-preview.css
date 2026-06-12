@@ -1,0 +1,484 @@
+.attachment-preview {
+  --attachment-preview-height: 42px;
+  --attachment-preview-min-width: 142px;
+  --attachment-preview-max-width: 210px;
+  --attachment-preview-radius: 999px;
+
+  --attachment-preview-border-width: 1px;
+  --attachment-preview-media-size: calc(
+    var(--attachment-preview-height) - (var(--attachment-preview-border-width) * 2)
+  );
+
+  --attachment-preview-bg: var(--attachment-bg, #f3f3f3);
+  --attachment-preview-bg-hover: var(--attachment-bg-hover, #e9e9e9);
+
+  --attachment-preview-border: var(--plus-border, rgba(0, 0, 0, 0.16));
+  --attachment-preview-shadow: var(
+    --attachment-shadow,
+    0 2px 5px var(--plus-shadow, rgba(0, 0, 0, 0.08))
+  );
+
+  --attachment-preview-text: var(--attachment-text, #111827);
+  --attachment-preview-muted: rgba(17, 24, 39, 0.62);
+
+  --attachment-preview-media-bg: var(
+    --attachment-media-bg,
+    rgba(0, 0, 0, 0.08)
+  );
+  --attachment-preview-media-text: var(--attachment-media-text, currentColor);
+
+  --attachment-preview-action-bg: var(
+    --attachment-action-bg,
+    rgba(255, 255, 255, 0.94)
+  );
+  --attachment-preview-action-bg-hover: var(
+    --attachment-action-bg-hover,
+    #ffffff
+  );
+  --attachment-preview-action-text: var(--attachment-action-text, #111827);
+  --attachment-preview-action-border: var(
+    --attachment-action-border,
+    rgba(0, 0, 0, 0.12)
+  );
+
+  --attachment-preview-danger-bg: var(
+    --attachment-danger-bg,
+    rgba(255, 255, 255, 0.94)
+  );
+  --attachment-preview-danger-bg-hover: var(
+    --attachment-danger-bg-hover,
+    #ffffff
+  );
+  --attachment-preview-danger-text: var(--attachment-danger-text, #111827);
+
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: var(--attachment-preview-media-size) minmax(0, 1fr);
+  align-items: center;
+
+  height: var(--attachment-preview-height);
+  min-width: var(--attachment-preview-min-width);
+  max-width: var(--attachment-preview-max-width);
+  width: fit-content;
+
+  border-radius: var(--attachment-preview-radius);
+  background: var(--attachment-preview-bg);
+  background-clip: padding-box;
+  color: var(--attachment-preview-text);
+
+  border: var(--attachment-preview-border-width) solid
+    var(--attachment-preview-border);
+  box-shadow: var(--attachment-preview-shadow);
+
+  overflow: hidden;
+  isolation: isolate;
+
+  box-sizing: border-box;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.attachment-preview:hover,
+.attachment-preview:focus-within {
+  background: var(--attachment-preview-bg-hover);
+}
+
+.attachment-preview--openable {
+  cursor: pointer;
+}
+
+.attachment-preview--openable:active {
+  transform: scale(0.99);
+}
+
+.attachment-preview__media {
+  width: var(--attachment-preview-media-size);
+  height: var(--attachment-preview-media-size);
+
+  display: grid;
+  place-items: center;
+
+  border-radius: calc(
+    var(--attachment-preview-radius) - var(--attachment-preview-border-width)
+  );
+  background: var(--attachment-preview-media-bg);
+  color: var(--attachment-preview-media-text);
+
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.attachment-preview__thumb {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  object-fit: cover;
+  background: transparent;
+  border: 0;
+  overflow: hidden;
+}
+
+.attachment-preview__thumb--round {
+  border-radius: inherit;
+}
+
+.attachment-preview__icon {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--attachment-preview-media-text);
+  overflow: hidden;
+}
+
+.attachment-preview__icon svg {
+  width: 72%;
+  height: 72%;
+  display: block;
+}
+
+.attachment-preview__file-badge {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--attachment-preview-media-text);
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  overflow: hidden;
+}
+
+.attachment-preview__body {
+  min-width: 0;
+  padding: 0 10px 0 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  position: relative;
+  z-index: 2;
+}
+
+.attachment-preview__title {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--attachment-preview-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.attachment-preview__meta {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--attachment-preview-muted);
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.attachment-preview__actions {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  opacity: 0;
+  pointer-events: none;
+
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--attachment-preview-bg-hover) 84%, transparent) 34%,
+    color-mix(in srgb, var(--attachment-preview-bg-hover) 98%, transparent) 100%
+  );
+
+  transition:
+    opacity 140ms ease,
+    background-color 140ms ease;
+}
+
+.attachment-preview:hover .attachment-preview__actions,
+.attachment-preview:focus-within .attachment-preview__actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.attachment-preview__action {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0;
+  border: 1px solid var(--attachment-preview-action-border);
+  background: var(--attachment-preview-action-bg);
+  color: var(--attachment-preview-action-text);
+
+  cursor: pointer;
+  flex: 0 0 auto;
+
+  transition:
+    background-color 140ms ease,
+    transform 140ms ease,
+    border-color 140ms ease;
+}
+
+.attachment-preview__action:hover {
+  background: var(--attachment-preview-action-bg-hover);
+  transform: translateY(-1px);
+}
+
+.attachment-preview__action:active {
+  transform: scale(0.96);
+}
+
+.attachment-preview__action:focus {
+  outline: none;
+}
+
+.attachment-preview__action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.attachment-preview__action svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex: 0 0 auto;
+}
+
+.attachment-preview__action--remove {
+  background: var(--attachment-preview-danger-bg);
+  color: var(--attachment-preview-danger-text);
+}
+
+.attachment-preview__action--remove:hover {
+  background: var(--attachment-preview-danger-bg-hover);
+}
+
+.attachment-preview__progress {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.attachment-preview .upload-progress-ring,
+.attachment-preview__media .upload-progress-ring {
+  position: absolute;
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 9;
+}
+
+.attachment-preview[data-kind="image"] .attachment-preview__media,
+.attachment-preview[data-kind="file"] .attachment-preview__media,
+.attachment-preview[data-kind="code"] .attachment-preview__media,
+.attachment-preview[data-kind="doc"] .attachment-preview__media {
+  background: var(--attachment-preview-media-bg);
+}
+
+.attachment-preview[data-state="uploading"] {
+  pointer-events: auto;
+}
+
+.attachment-preview[data-state="uploading"] .attachment-preview__actions {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .attachment-preview {
+    --attachment-preview-bg: var(--attachment-bg, #d2d1c9);
+    --attachment-preview-bg-hover: var(--attachment-bg-hover, #dddcd5);
+
+    --attachment-preview-border: var(--plus-border, rgba(0, 0, 0, 0.74));
+    --attachment-preview-shadow: var(
+      --attachment-shadow,
+      0 2px 5px var(--plus-shadow, rgba(0, 0, 0, 0.20))
+    );
+
+    --attachment-preview-text: var(--attachment-text, #171717);
+    --attachment-preview-muted: var(
+      --attachment-muted,
+      rgba(23, 23, 23, 0.58)
+    );
+
+    --attachment-preview-media-bg: var(--attachment-media-bg, #3f403f);
+    --attachment-preview-media-text: var(--attachment-media-text, #f4f3ed);
+
+    --attachment-preview-action-bg: var(
+      --attachment-action-bg,
+      rgba(255, 255, 255, 0.96)
+    );
+    --attachment-preview-action-bg-hover: var(
+      --attachment-action-bg-hover,
+      #ffffff
+    );
+    --attachment-preview-action-text: var(--attachment-action-text, #111111);
+    --attachment-preview-action-border: var(
+      --attachment-action-border,
+      rgba(0, 0, 0, 0.12)
+    );
+
+    --attachment-preview-danger-bg: var(
+      --attachment-danger-bg,
+      rgba(255, 255, 255, 0.96)
+    );
+    --attachment-preview-danger-bg-hover: var(
+      --attachment-danger-bg-hover,
+      #ffffff
+    );
+    --attachment-preview-danger-text: var(--attachment-danger-text, #111111);
+  }
+}
+
+:root[data-theme="dark"] .attachment-preview {
+  --attachment-preview-bg: var(--attachment-bg, #d2d1c9);
+  --attachment-preview-bg-hover: var(--attachment-bg-hover, #dddcd5);
+
+  --attachment-preview-border: var(--plus-border, rgba(0, 0, 0, 0.74));
+  --attachment-preview-shadow: var(
+    --attachment-shadow,
+    0 2px 5px var(--plus-shadow, rgba(0, 0, 0, 0.20))
+  );
+
+  --attachment-preview-text: var(--attachment-text, #171717);
+  --attachment-preview-muted: var(
+    --attachment-muted,
+    rgba(23, 23, 23, 0.58)
+  );
+
+  --attachment-preview-media-bg: var(--attachment-media-bg, #3f403f);
+  --attachment-preview-media-text: var(--attachment-media-text, #f4f3ed);
+
+  --attachment-preview-action-bg: var(
+    --attachment-action-bg,
+    rgba(255, 255, 255, 0.96)
+  );
+  --attachment-preview-action-bg-hover: var(
+    --attachment-action-bg-hover,
+    #ffffff
+  );
+  --attachment-preview-action-text: var(--attachment-action-text, #111111);
+  --attachment-preview-action-border: var(
+    --attachment-action-border,
+    rgba(0, 0, 0, 0.12)
+  );
+
+  --attachment-preview-danger-bg: var(
+    --attachment-danger-bg,
+    rgba(255, 255, 255, 0.96)
+  );
+  --attachment-preview-danger-bg-hover: var(
+    --attachment-danger-bg-hover,
+    #ffffff
+  );
+  --attachment-preview-danger-text: var(--attachment-danger-text, #111111);
+}
+
+@media (hover: none) {
+  .attachment-preview__actions {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+    background: transparent;
+    padding-right: 8px;
+    justify-content: flex-end;
+  }
+
+  .attachment-preview {
+    grid-template-columns: var(--attachment-preview-media-size) minmax(0, 1fr) auto;
+  }
+
+  .attachment-preview__body {
+    padding-right: 8px;
+  }
+
+  .attachment-preview__action {
+    width: 26px;
+    height: 26px;
+  }
+
+  .attachment-preview__action--view {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .attachment-preview {
+    --attachment-preview-height: 40px;
+    --attachment-preview-min-width: 136px;
+    --attachment-preview-max-width: min(210px, calc(100vw - 48px));
+    --attachment-preview-media-size: calc(
+      var(--attachment-preview-height) - (var(--attachment-preview-border-width) * 2)
+    );
+  }
+
+  .attachment-preview__title {
+    font-size: 0.72rem;
+  }
+
+  .attachment-preview__meta {
+    font-size: 0.62rem;
+  }
+
+  .attachment-preview__action {
+    width: 24px;
+    height: 24px;
+  }
+
+  .attachment-preview__action svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attachment-preview,
+  .attachment-preview__actions,
+  .attachment-preview__action {
+    transition: none !important;
+  }
+
+  .attachment-preview--openable:active,
+  .attachment-preview__action:hover,
+  .attachment-preview__action:active {
+    transform: none !important;
+  }
+}
