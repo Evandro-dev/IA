@@ -10,7 +10,7 @@ from app.domain.contracts import Fault
 from app.infra.identity_models import Challenge, Outbox, PendingSignup, RecoveryEmail
 from app.infra.models import Account, Email
 from app.services.mail_service import MailService
-from app.services.mail_templates import NOTICES
+from app.services.mail_templates import ALIASES, LINKS, NOTICES
 
 from .sessions import digest
 
@@ -38,6 +38,8 @@ async def lock_destination(db: AsyncSession, key: str, purpose: str):
 
 
 async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
+    if ALIASES.get(job.purpose, job.purpose) not in LINKS and job.purpose not in NOTICES:
+        raise invalid()
     key = job.address.lower()
     await lock_destination(db, key, job.purpose)
     now = datetime.now(UTC)
@@ -70,17 +72,6 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
             or cfg.signup_mode != "public"
         ):
             raise invalid()
-    if job.purpose == "register":
-        invitation = await db.get(Challenge, job.parent_id)
-        if (
-            not invitation
-            or invitation.destination != key
-            or invitation.purpose != "grant.invite"
-            or invitation.revoked_at
-            or invitation.consumed_at
-            or invitation.expires_at <= now
-        ):
-            raise invalid()
     await db.execute(
         update(Challenge)
         .where(
@@ -93,8 +84,6 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
         .values(revoked_at=now)
     )
     ttl = timedelta(minutes=cfg.verification_minutes)
-    if job.purpose == "invite":
-        ttl = timedelta(hours=cfg.invitation_hours)
     if job.purpose == "reset":
         ttl = timedelta(minutes=cfg.recovery_minutes)
     token = secrets.token_urlsafe(32)
@@ -150,11 +139,7 @@ async def exchange(db: AsyncSession, cfg: Settings, token: str, purpose: str, br
                 "Abra o link no navegador em que iniciou o cadastro ou solicite outro cadastro.",
             )
     secret, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-    ttl = (
-        timedelta(minutes=cfg.grant_minutes)
-        if purpose != "invite"
-        else timedelta(minutes=cfg.verification_minutes + cfg.grant_minutes)
-    )
+    ttl = timedelta(minutes=cfg.grant_minutes)
     end = min(row.expires_at, now + ttl)
     db.add(
         Challenge(

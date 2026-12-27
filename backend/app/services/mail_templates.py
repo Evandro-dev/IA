@@ -6,7 +6,6 @@ from urllib.parse import urlsplit
 
 VERSION = "1"
 LINKS = {
-    "invite": ("Convite para o piloto local", "Confira seu convite para testar a Orion."),
     "verify_email": ("Confirme seu endereço", "Verifique seu e-mail para concluir o cadastro."),
     "password_reset": ("Redefina sua senha", "Escolha uma nova senha para sua conta."),
     "email_change_old": (
@@ -60,7 +59,6 @@ NOTICES = {
     "changed": ("Alteração de segurança", "Uma configuração de segurança da conta foi alterada."),
 }
 ALIASES = {
-    "register": "verify_email",
     "signup": "verify_email",
     "reset": "password_reset",
     "old": "email_change_old",

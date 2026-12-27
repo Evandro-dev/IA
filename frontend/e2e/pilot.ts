@@ -1,5 +1,4 @@
 // Only the isolated validation compose project is addressed by this test.
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { capturePilot } from './capture.ts';
 import { chromium, request } from 'playwright';
@@ -20,33 +19,7 @@ try {
     new URL(r.request().url()).origin === origin ? r.continue() : r.abort(),
   );
   const config = await page.request.get(origin + '/api/v1/auth/options');
-  const mode = z
-    .object({ registration_mode: z.enum(['invite', 'public']) })
-    .parse(await config.json()).registration_mode;
-  if (mode === 'invite')
-    execFileSync(
-      'docker',
-      [
-        'compose',
-        '--env-file',
-        'backend/.env.example',
-        '-p',
-        'ia-validation',
-        '-f',
-        'compose.yaml',
-        '-f',
-        'ops/compose.test.yaml',
-        '-f',
-        'ops/compose.mailpit.yaml',
-        'exec',
-        '-T',
-        'api',
-        'python',
-        '-m',
-        'app.invite',
-      ],
-      { cwd: '..', input: email + '\n', stdio: ['pipe', 'ignore', 'pipe'] },
-    );
+  z.object({ registration_mode: z.literal('public') }).parse(await config.json());
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   async function proof(purpose: string, recipient = email) {
     for (let i = 0; i < 60; i++) {
@@ -73,13 +46,7 @@ try {
     }
     throw Error('Mensagem local ausente ' + purpose);
   }
-  if (mode === 'invite') {
-    await proof('invite');
-    await page.getByLabel('E-mail do convite').fill(email);
-    await button('Enviar instruções').click();
-    await page.getByText(/Se o convite corresponder/).waitFor();
-    await proof('register');
-  } else {
+  {
     await page.goto(origin + '/login');
     await button('Continuar').waitFor();
     await page.getByRole('link', { name: 'Criar conta' }).waitFor();
@@ -93,13 +60,12 @@ try {
     await page.locator('input[name=password]').fill(value);
     await page.locator('input[name=confirmation]').fill(value);
   }
-  if (mode === 'invite') await fillPassword(password);
-  else await page.locator('input[name=password]').fill(password);
+  await page.locator('input[name=password]').fill(password);
   await page.getByLabel('Nome completo').fill('Pessoa de Teste');
   await page.getByLabel(/Aceito os termos/).check();
   await page.getByLabel(/Li o aviso/).check();
   await button('Criar conta').click();
-  if (mode === 'public') {
+  {
     await page.getByText(/Se o endereço for elegível/).waitFor();
     await proof('signup');
     await page.getByText(/Ative a conta/).waitFor();
@@ -124,7 +90,7 @@ try {
   await page.getByRole('dialog').getByLabel('Nome de exibição').fill('Piloto');
   await button('Salvar perfil').click();
   await page.getByText('Perfil salvo.').waitFor();
-  if (mode === 'public') {
+  {
     await button('Editar nome de usuário').click();
     await page.getByLabel('Novo nome de usuário').fill(handle);
     await page.locator('input[name=password]').fill(password);
@@ -152,7 +118,7 @@ try {
   await button('Perfil de Piloto').click();
   await page.getByRole('menuitem', { name: 'Sair' }).click();
   await button('Entrar').waitFor();
-  await login(changed, mode === 'public' ? handle : email);
+  await login(changed, handle);
   await button('Perfil de Piloto').click();
   await page.getByRole('menuitem', { name: 'Sair' }).click();
   await button('Entrar').waitFor();
@@ -168,7 +134,7 @@ try {
   await button('Confirmar').click();
   await page.getByText(/Senha redefinida/).waitFor();
   await login(next);
-  if (mode === 'public') {
+  {
     const alternate = 'recovery' + email;
     await page.goto(origin + '/settings/account');
     await button('Adicionar').click();
@@ -189,7 +155,7 @@ try {
   }
   if (errors.length) throw new Error(errors.join(','));
   console.log(
-    (mode === 'public' ? 'Inscrição pública' : 'Convite') +
+    'Inscrição pública' +
       ', verificação, cadastro, perfil, senha, sessões, armazenamento, recuperação e novo login no piloto local passaram.',
   );
 } finally {

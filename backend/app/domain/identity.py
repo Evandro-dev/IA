@@ -42,7 +42,7 @@ class ProfileInput(Strict):
     def zone(cls, v: str):
         try:
             ZoneInfo(v)
-        except (ValueError, ZoneInfoNotFoundError):
+        except ValueError, ZoneInfoNotFoundError:
             raise ValueError("Fuso inválido") from None
         return v
 

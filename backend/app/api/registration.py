@@ -3,20 +3,17 @@ from typing import Literal
 
 from fastapi import APIRouter, Request, Response
 from pydantic import Field, SecretStr
-from sqlalchemy import select
 
 from app.api.auth import source
 from app.auth import throttle
 from app.domain.contracts import Fault
-from app.domain.identity import NewPassword, Strict, address
-from app.infra.models import Email
+from app.domain.identity import NewPassword, Strict
 from app.infra.oidc import configured
 from app.infra.resources import RT, Runtime
 from app.services.identity import enrollment, recovery
-from app.services.identity.challenges import exchange, grant
-from app.services.identity.limits import allowed, neutral_response
-from app.services.identity.registration import DOCUMENTS, VERSION, Registration, complete, reset
-from app.services.mail_service import MailService
+from app.services.identity.challenges import exchange
+from app.services.identity.limits import neutral_response
+from app.services.identity.registration import DOCUMENTS, VERSION, reset
 
 router = APIRouter(prefix="/auth", tags=["registration"])
 GRANT = "ia_grant"
@@ -33,7 +30,7 @@ class RecoveryRequest(Destination):
 
 
 class Proof(Strict):
-    purpose: Literal["invite", "register", "reset", "email", "old", "signup", "recovery"]
+    purpose: Literal["reset", "email", "old", "signup", "recovery"]
     token: SecretStr = Field(min_length=40, max_length=64)
 
 
@@ -73,11 +70,7 @@ async def options(rt: RT):
 
 @router.post("/challenges/exchange")
 async def consume(body: Proof, rt: RT, request: Request, response: Response):
-    enabled(rt, body.purpose in ("invite", "register", "signup"))
-    if (body.purpose in ("invite", "register") and rt.cfg.signup_mode != "invite") or (
-        body.purpose == "signup" and rt.cfg.signup_mode != "public"
-    ):
-        raise Fault(403, "closed", "Cadastro indisponível.")
+    enabled(rt, body.purpose == "signup")
     await throttle(rt, "challenge:" + source(request), 20)
     async with rt.db.begin() as db:
         secret, csrf, end = await exchange(
@@ -100,36 +93,23 @@ async def consume(body: Proof, rt: RT, request: Request, response: Response):
 
 
 @router.post("/registration/start", status_code=202)
-@router.post("/verification/resend", status_code=202)
-async def start(
-    body: Destination | enrollment.Application, rt: RT, request: Request, response: Response
-):
+async def start(body: enrollment.Application, rt: RT, request: Request, response: Response):
     enabled(rt, True)
     await throttle(rt, "start:" + source(request), 10)
-    if rt.cfg.signup_mode == "public":
-        if request.url.path.endswith("/resend") and isinstance(body, Destination):
-            async with neutral_response("resend"):
-                await enrollment.resend(rt, request.cookies.get(BROWSER, ""), body.email)
-        elif isinstance(body, enrollment.Application) and request.url.path.endswith("/start"):
-            async with neutral_response("signup"):
-                secret = await enrollment.begin(rt, body)
-            if secret:
-                bind_browser(rt, response, secret)
-        else:
-            raise Fault(422, "application", "Confira os dados do cadastro.")
-        return NOTICE
-    target = address(body.email)
-    async with rt.db.begin() as db:
-        invite = await grant(db, proof(request), "invite")
-        if (
-            invite.destination == target.lower()
-            and await allowed(rt, target.lower(), "register")
-            and not await db.scalar(
-                select(Email.account_id).where(Email.comparison_key == invite.destination)
-            )
-        ):
-            await MailService.enqueue(db, invite.address, "register", parent=invite.id)
-    return {"message": "Se o convite corresponder ao endereço, enviaremos o link de confirmação."}
+    async with neutral_response("signup"):
+        secret = await enrollment.begin(rt, body)
+    if secret:
+        bind_browser(rt, response, secret)
+    return NOTICE
+
+
+@router.post("/verification/resend", status_code=202)
+async def resend(body: Destination, rt: RT, request: Request):
+    enabled(rt, True)
+    await throttle(rt, "start:" + source(request), 10)
+    async with neutral_response("resend"):
+        await enrollment.resend(rt, request.cookies.get(BROWSER, ""), body.email)
+    return NOTICE
 
 
 @router.post("/password/forgot", status_code=202)
@@ -142,17 +122,10 @@ async def forgot(body: RecoveryRequest, rt: RT, request: Request):
 
 
 @router.post("/registration/complete", status_code=201)
-async def create(body: Registration | enrollment.Completion, rt: RT, request: Request):
+async def create(body: enrollment.Completion, rt: RT, request: Request):
     enabled(rt, True)
     await throttle(rt, "register:" + source(request), 10)
-    if rt.cfg.signup_mode == "public" and isinstance(body, enrollment.Completion):
-        await enrollment.confirm(
-            rt, proof(request), request.cookies.get(BROWSER, ""), body.request_id
-        )
-    elif rt.cfg.signup_mode == "invite" and isinstance(body, Registration):
-        await complete(rt, proof(request), body)
-    else:
-        raise Fault(422, "application", "Confira os dados do cadastro.")
+    await enrollment.confirm(rt, proof(request), request.cookies.get(BROWSER, ""), body.request_id)
 
 
 @router.post("/password/reset", status_code=204)

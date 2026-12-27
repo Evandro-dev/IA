@@ -23,7 +23,7 @@ def _normalize_policy(data: dict[str, Any] | None) -> dict[str, Any]:
     data = data or {}
     try:
         confidence = float(data.get("confidence", 0.0))
-    except (ValueError, TypeError, OverflowError):
+    except ValueError, TypeError, OverflowError:
         confidence = 0.0
     confidence = max(0.0, min(1.0, confidence))
     container_mode = _normalize_container_mode(data.get("container_mode"))

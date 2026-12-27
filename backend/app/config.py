@@ -34,7 +34,6 @@ class Settings(BaseSettings):
     microsoft_client_secret: SecretStr | None = None
     microsoft_tenant: str = ""
     registration_enabled: bool = True
-    registration_mode: Literal["closed", "invite", "public"] = "public"
 
     @property
     def signup_mode(self) -> str:
@@ -44,7 +43,7 @@ class Settings(BaseSettings):
             or self.work_mode == "production"
         ):
             return "closed"
-        return self.registration_mode
+        return "public"
 
     mail_backend: Literal["disabled", "smtp", "test"] = "disabled"
     public_origin: str = "http://localhost:8000"
@@ -57,7 +56,6 @@ class Settings(BaseSettings):
     verification_minutes: int = Field(30, ge=5, le=60)
     recovery_minutes: int = Field(15, ge=5, le=30)
     grant_minutes: int = Field(10, ge=5, le=30)
-    invitation_hours: int = Field(48, ge=1, le=168)
     session_hours: int = Field(12, ge=1, le=168)
     max_upload_mb: int = Field(64, ge=1, le=512)
     ai_provider: Literal["disabled", "mock", "openai"] | None = None
@@ -115,8 +113,6 @@ class Settings(BaseSettings):
             or (not self.smtp_starttls and self.work_mode == "production")
         ):
             raise ValueError("Configuração SMTP inválida.")
-        if self.work_mode == "production" and self.registration_mode == "invite":
-            raise ValueError("Piloto restrito ao desenvolvimento e teste.")
         if self.simulated and (self.work_mode == "production" or self.openai_enabled):
             raise ValueError("Simulação incompatível com produção ou provedor real.")
         if self.ai_provider is not None and (self.ai_provider == "openai") != self.openai_enabled:

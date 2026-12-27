@@ -12,7 +12,7 @@ def _normalize_policy(data: dict[str, Any] | None) -> dict[str, Any]:
     search_context_size = raw_size if raw_size in SEARCH_CONTEXT_SIZES else "medium"
     try:
         confidence = float(data.get("confidence", 0.0))
-    except (ValueError, TypeError, OverflowError):
+    except ValueError, TypeError, OverflowError:
         confidence = 0.0
     confidence = max(0.0, min(1.0, confidence))
     allowed_domains = [

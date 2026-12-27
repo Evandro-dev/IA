@@ -17,6 +17,13 @@ x-runtime: &runtime
   secrets: [database_url, redis_url]
   environment:
     WORK_MODE: development
+    REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+    MAIL_BACKEND: smtp
+    SMTP_HOST: mailpit
+    SMTP_PORT: "1025"
+    SMTP_STARTTLS: "false"
+    SMTP_FROM: orion@example.org
+    PUBLIC_ORIGIN: http://127.0.0.1:8000
     OPENAI_ENABLED: "false"
     AI_PROVIDER: mock
     OBJECTS_DIR: /srv/backend/data/objects
@@ -29,6 +36,18 @@ x-runtime: &runtime
   volumes: [policy:/srv/backend/data/policy, objects:/srv/backend/data/objects]
 
 services:
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    mem_limit: 96m
+    cpus: 0.5
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      MP_MAX_MESSAGES: "50"
+      MP_MAX_AGE: 2h
+      MP_DISABLE_VERSION_CHECK: "true"
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [data, mailbox]
   postgres:
     image: postgres:19.0-trixie
     environment:
@@ -80,6 +99,7 @@ services:
     depends_on: &ready
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
+      mailpit: {condition: service_started}
     healthcheck:
       test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready',timeout=3).close()"]
       interval: 15s
@@ -99,6 +119,7 @@ services:
 networks:
   data: {internal: true}
   outgoing: {}
+  mailbox: {}
 volumes:
   pgdata: {}
   policy: {}

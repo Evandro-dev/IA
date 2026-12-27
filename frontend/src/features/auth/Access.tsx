@@ -6,7 +6,7 @@ import { useCooldown } from './useCooldown';
 import { field, primary } from '@shared/Dialog';
 import { change, explain, identity, type Session } from '@shared/api';
 import { currentProof, clearProof } from './proof';
-import { Password, Names, NewPassword, validatePassword } from './Fields';
+import { Password, NewPassword, validatePassword } from './Fields';
 import { useAccessOptions } from './options';
 
 import { proofResult as result } from './contracts';
@@ -15,14 +15,12 @@ const titles = {
   signup: 'Ativar conta',
   recovery: 'Confirmar recuperação',
   verify: 'Confirmar solicitação',
-  register: 'Concluir cadastro',
   reset: 'Redefinir senha',
   forgot: 'Recuperar acesso',
-  invite: 'Confirmar convite',
   email: 'Confirmar novo e-mail',
   old: 'Alterar e-mail',
   done: 'Solicitação concluída',
-  help: 'Criar conta com convite',
+  help: 'Criar conta',
 };
 type Step = keyof typeof titles;
 export function Access({
@@ -67,15 +65,12 @@ export function Access({
         setStep('done');
         return;
       }
-      if (step === 'forgot' || step === 'invite') {
-        const path = step === 'forgot' ? '/auth/password/forgot' : '/auth/registration/start';
-        const r = await change(
-          'POST',
-          path,
-          csrf,
-          z.object({ message: z.string() }),
-          step === 'forgot' ? { email: data.email, alternate: data.alternate === 'on' } : data,
-        );
+      if (step === 'forgot') {
+        const path = '/auth/password/forgot';
+        const r = await change('POST', path, csrf, z.object({ message: z.string() }), {
+          email: data.email,
+          alternate: data.alternate === 'on',
+        });
         setStatus(r.message);
         setWait(60);
         return;
@@ -104,20 +99,9 @@ export function Access({
         }
       } else {
         validatePassword(data.password, data.confirmation);
-        if (step === 'register') {
-          await change('POST', '/auth/registration/complete', csrf, z.unknown(), {
-            ...data,
-            accept_terms: data.accept_terms === 'on',
-            read_privacy: data.read_privacy === 'on',
-            request_id: id,
-            version: options?.version,
-          });
-          setStatus('Conta criada. Entre com o e-mail confirmado.');
-        } else {
-          await change('POST', '/auth/password/reset', csrf, z.unknown(), data);
-          if (session) window.dispatchEvent(new Event('ia-session-check'));
-          setStatus('Senha redefinida. Entre novamente.');
-        }
+        await change('POST', '/auth/password/reset', csrf, z.unknown(), data);
+        if (session) window.dispatchEvent(new Event('ia-session-check'));
+        setStatus('Senha redefinida. Entre novamente.');
       }
       setStep('done');
     } catch (e) {
@@ -132,13 +116,10 @@ export function Access({
     (step === 'verify' && !proof?.token) ||
     step === 'help' ||
     step === 'done' ||
-    (step === 'register' && !options?.documents) ||
     ((step === 'email' || step === 'old' || step === 'recovery') && !session);
   return (
     <AuthDialog
-      title={
-        step === 'help' && options?.registration_mode !== 'invite' ? 'Criar conta' : titles[step]
-      }
+      title={titles[step]}
       close={() => {
         if (!busy) close();
       }}
@@ -159,7 +140,7 @@ export function Access({
         {step === 'signup' && (
           <p>Seu e-mail foi confirmado. Ative a conta para entrar com sua senha.</p>
         )}
-        {optionsError && (step === 'help' || step === 'register') && (
+        {optionsError && step === 'help' && (
           <p role="alert">
             Opções de cadastro indisponíveis.{' '}
             <button type="button" className="underline" onClick={reload}>
@@ -167,22 +148,12 @@ export function Access({
             </button>
           </p>
         )}
-        {step === 'help' && !optionsError && options?.registration_mode !== 'invite' && (
+        {step === 'help' && !optionsError && (
           <p>{options ? 'Cadastro fechado nesta instalação.' : 'Carregando acesso…'}</p>
         )}
-        {step === 'help' && options?.registration_mode === 'invite' && (
-          <p>
-            Abra o link do convite enviado pelo responsável pelo piloto local. Nenhuma conta será
-            criada até você concluir a verificação.
-          </p>
-        )}
-        {(step === 'forgot' || step === 'invite' || step === 'old') && (
+        {(step === 'forgot' || step === 'old') && (
           <label>
-            {step === 'old'
-              ? 'Novo e-mail'
-              : step === 'invite'
-                ? 'E-mail do convite'
-                : 'E-mail verificado'}
+            {step === 'old' ? 'Novo e-mail' : 'E-mail verificado'}
             <input
               data-initial-focus="true"
               maxLength={254}
@@ -206,23 +177,7 @@ export function Access({
             </label>
           </>
         )}
-        {(step === 'reset' || step === 'register') && <NewPassword />}
-        {step === 'register' && options?.documents && (
-          <>
-            <Names />
-            <details>
-              <summary>Documentos do piloto local</summary>
-              <p className="my-3">{options.documents.terms}</p>
-              <p>{options.documents.privacy}</p>
-            </details>
-            <label>
-              <input type="checkbox" name="accept_terms" required /> Aceito os termos do piloto.
-            </label>
-            <label>
-              <input type="checkbox" name="read_privacy" required /> Li o aviso de privacidade.
-            </label>
-          </>
-        )}
+        {step === 'reset' && <NewPassword />}
         {(step === 'email' || step === 'old' || step === 'recovery') &&
           (session ? (
             <Password label="Confirme sua senha" />
@@ -241,11 +196,9 @@ export function Access({
               ? 'Processando…'
               : wait
                 ? 'Reenviar em ' + wait + ' s'
-                : step === 'register'
-                  ? 'Criar conta'
-                  : step === 'forgot' || step === 'invite'
-                    ? 'Enviar instruções'
-                    : 'Confirmar'}
+                : step === 'forgot'
+                  ? 'Enviar instruções'
+                  : 'Confirmar'}
           </button>
         )}
         <Link

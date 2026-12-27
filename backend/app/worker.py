@@ -134,9 +134,9 @@ async def process(rt: Runtime, job: Task):
         failure = (
             "transient" if exc.status_code >= 500 or exc.status_code == 429 else "provider_refused"
         )
-    except (OpenAIError, TimeoutError, OSError):
+    except OpenAIError, TimeoutError, OSError:
         failure = "transient"
-    except (ValueError, KeyError, RuntimeError):
+    except ValueError, KeyError, RuntimeError:
         # Keep job content and provider exceptions out of logs.
         result = None
     async with rt.db.begin() as db:

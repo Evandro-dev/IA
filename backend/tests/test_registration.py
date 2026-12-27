@@ -10,7 +10,6 @@ from app.infra.models import Email
 from app.services.identity.registration import VERSION
 from app.services.identity.sessions import digest
 from app.services.mail_delivery import send_next
-from app.services.mail_service import MailService
 from tests.test_platform import PlatformFixture
 
 
@@ -19,7 +18,6 @@ class RegistrationTests(PlatformFixture):
         await super().asyncSetUp()
         self.email = self.name + "@example.org"
         self.rt.cfg.mail_backend = "test"
-        self.rt.cfg.registration_mode = "invite"
         self.mail = {}
         self.enterContext(
             patch(
@@ -53,56 +51,57 @@ class RegistrationTests(PlatformFixture):
         )
         return result.json()["csrf"]
 
-    async def test_invitation(self):
-        async with self.rt.db.begin() as db:
-            await MailService.enqueue(db, self.email, "invite")
-        csrf = await self.exchange("invite")
-        self.client.headers["X-CSRF-Token"] = csrf
-        result = await self.client.post(
-            "auth/registration/start", json={"email": self.email.upper()}
-        )
-        self.assertEqual(result.status_code, 202, result.text)
-        self.client.headers["X-CSRF-Token"] = await self.exchange("register")
+    async def apply(self):
         data = {
             "full_name": "José",
-            "time_zone": "America/Sao_Paulo",
+            "email": self.email,
             "password": self.password,
-            "confirmation": self.password,
             "accept_terms": True,
             "read_privacy": True,
             "version": VERSION,
-            "request_id": str(uuid4()),
         }
+        result = await self.client.post("auth/registration/start", json=data)
+        self.assertEqual(result.status_code, 202)
+
+    async def test_verified_registration(self):
+        await self.apply()
+        self.client.headers["X-CSRF-Token"] = await self.exchange("signup")
         path = "auth/registration/complete"
+        data = {"request_id": str(uuid4())}
         self.assertEqual(
             (await self.client.post(path, json={**data, "admin": True})).status_code, 422
         )
-        competitor = {**data, "request_id": str(uuid4())}
-        attempts = await asyncio.gather(
-            self.client.post(path, json=data), self.client.post(path, json=competitor)
-        )
-        self.assertEqual(sorted(r.status_code for r in attempts), [201, 400])
-        if attempts[1].status_code == 201:
-            data = competitor
         self.assertEqual((await self.client.post(path, json=data)).status_code, 201)
         self.assertEqual((await self.client.get("auth/session")).status_code, 401)
         login = await self.client.post(
             "auth/login", json={"identifier": self.email.upper(), "password": self.password}
         )
-        self.assertEqual(login.status_code, 200, login.text)
+        self.assertEqual(login.status_code, 200)
         self.assertEqual(login.json()["display_name"], "José")
         self.assertFalse(login.json()["admin"])
         async with self.rt.db() as db:
             rows = await db.scalars(
                 select(Acceptance)
                 .join(Email, Acceptance.account_id == Email.account_id)
-                .where(Email.address == self.email)
+                .where(Email.comparison_key == self.email)
             )
             self.assertEqual(len(rows.all()), 2)
 
+    async def test_retired_proofs_rejected(self):
+        for purpose in ["invite", "register"]:
+            old = {"purpose": purpose, "token": "a" * 43}
+            self.assertEqual(
+                (await self.client.post("auth/challenges/exchange", json=old)).status_code, 422
+            )
+        self.assertEqual(
+            (
+                await self.client.post("auth/registration/start", json={"email": self.email})
+            ).status_code,
+            422,
+        )
+
     async def test_mail_failure_isolated_from_login(self):
-        async with self.rt.db.begin() as db:
-            await MailService.enqueue(db, self.email, "invite")
+        await self.apply()
         with patch("app.infra.mail.deliver", side_effect=OSError("unavailable")):
             for _ in range(40):
                 if not await send_next(self.rt):
@@ -149,9 +148,8 @@ class RegistrationTests(PlatformFixture):
         await self.login()
 
     async def test_expired_and_closed(self):
-        async with self.rt.db.begin() as db:
-            await MailService.enqueue(db, self.email, "invite")
-        data = await self.link("invite")
+        await self.apply()
+        data = await self.link("signup")
         async with self.rt.db.begin() as db:
             await db.execute(
                 update(Challenge)
@@ -160,7 +158,7 @@ class RegistrationTests(PlatformFixture):
             )
         path = "auth/challenges/exchange"
         self.assertEqual((await self.client.post(path, json=data)).status_code, 400)
-        self.rt.cfg.registration_mode = "closed"
+        self.rt.cfg.registration_enabled = False
         self.assertEqual((await self.client.post(path, json=data)).status_code, 403)
 
     async def test_profile_and_sessions(self):

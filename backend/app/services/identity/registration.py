@@ -1,10 +1,7 @@
 from datetime import UTC, datetime
-from uuid import UUID, uuid4
 
 from sqlalchemy import delete, update
-from sqlalchemy.exc import IntegrityError
 
-from app.domain.contracts import Fault
 from app.domain.identity import NewPassword, ProfileInput
 from app.infra.identity_models import Acceptance, Challenge
 from app.infra.models import Account, Audit, Email, Profile, Session
@@ -20,42 +17,6 @@ DOCUMENTS = {
     "privacy": "Aviso do teste local. Nome, e-mail e histórico ficam na instalação para acesso ao piloto. O responsável local administra acesso, correção e remoção. Não utilize dados sensíveis.",
 }
 VERSION = digest("\n".join(DOCUMENTS.values()))
-
-
-class Registration(ProfileInput, NewPassword):
-    version: str
-    accept_terms: bool
-    read_privacy: bool
-    request_id: UUID
-
-
-async def complete(rt: Runtime, proof: tuple[str, str], body: Registration):
-    if body.version != VERSION or not body.accept_terms or not body.read_privacy:
-        raise Fault(422, "documents", "Confira a versão atual dos documentos.")
-    async with rt.db() as db:
-        await grant(db, proof, "register", body.request_id)
-    encoded = await encode(body.password.get_secret_value(), body.confirmation.get_secret_value())
-    now = datetime.now(UTC)
-    try:
-        async with rt.db.begin() as db:
-            g = await grant(db, proof, "register", body.request_id)
-            if g.consumed_at:
-                return
-            invite = await db.get(Challenge, g.parent_id, with_for_update=True)
-            if (
-                not invite
-                or invite.purpose != "grant.invite"
-                or invite.consumed_at
-                or invite.revoked_at
-                or invite.expires_at <= now
-                or invite.destination != g.destination
-            ):
-                raise invalid()
-            await create_account(db, "u_" + uuid4().hex, encoded, now, body, g)
-            invite.consumed_at = g.consumed_at = now
-            g.completion_key = body.request_id
-    except IntegrityError:
-        raise invalid() from None
 
 
 async def reset(rt: Runtime, proof: tuple[str, str], body: NewPassword):

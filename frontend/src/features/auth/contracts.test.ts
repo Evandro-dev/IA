@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { accessOptions, notice, proofResult } from './contracts';
 test('modos da instalação e provas têm limites explícitos', () => {
-  for (const registration_mode of ['closed', 'invite', 'public']) {
+  for (const registration_mode of ['closed', 'public']) {
     expect(
       accessOptions.safeParse({
         registration_mode,

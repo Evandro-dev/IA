@@ -108,7 +108,7 @@ async def begin(name: str, body: Start, rt: RT, request: Request, response: Resp
             if name == "github" and rt.github
             else await oidc.authorization(p, state, verifier, nonce)
         )
-    except (AuthlibBaseError, HTTPError, JoseError, TypeError, KeyError, ValueError, OSError):
+    except AuthlibBaseError, HTTPError, JoseError, TypeError, KeyError, ValueError, OSError:
         # Provider exceptions may include client credentials or query parameters.
         raise Fault(503, "provider", "Provedor temporariamente indisponível.") from None
     tx = {
@@ -158,7 +158,7 @@ async def callback(
             if name == "github" and rt.github
             else await oidc.resolve(p, code, tx["verifier"], tx["nonce"])
         )
-    except (AuthlibBaseError, HTTPError, JoseError, TypeError, KeyError, ValueError, OSError):
+    except AuthlibBaseError, HTTPError, JoseError, TypeError, KeyError, ValueError, OSError:
         return failure
     pending = secrets.token_urlsafe(32)
     await rt.redis.set(

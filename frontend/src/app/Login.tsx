@@ -112,11 +112,11 @@ export function Login({ onLogin, close }: { onLogin: (s: Session) => void; close
             </button>
           </p>
         )}
-        {!identifier && (mode === 'public' || mode === 'invite') && (
+        {!identifier && mode === 'public' && (
           <p className="border-t border-line pt-3 text-center text-muted">
             Ainda não tem conta?{' '}
             <Link className="text-ink underline" to="/register">
-              {mode === 'public' ? 'Criar conta' : 'Criar conta com convite'}
+              Criar conta
             </Link>
           </p>
         )}
