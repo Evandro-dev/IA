@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from app.domain.contracts import Fault
-from app.infra.identity_models import Challenge, Outbox, PendingSignup
+from app.infra.identity_models import Challenge, Outbox, PendingSignup, RecoveryEmail
 from app.infra.models import Account, Email
 
 from .sessions import digest
@@ -43,6 +43,9 @@ async def notify(db: AsyncSession, a: Account):
     email = await db.get(Email, a.id)
     if email:
         queue(db, email.address, "changed", a)
+    recovery = await db.get(RecoveryEmail, a.id)
+    if recovery:
+        queue(db, recovery.address, "changed", a)
 
 
 async def lock_destination(db: AsyncSession, key: str, purpose: str):
@@ -64,9 +67,13 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
             raise invalid()
         if job.purpose in ("reset", "old"):
             email = await db.get(Email, a.id)
-            if not email or email.address != job.address:
+            if not email:
                 raise invalid()
-    if job.purpose == "changed":
+            if email.address != job.address:
+                backup = await db.get(RecoveryEmail, a.id)
+                if job.purpose != "reset" or not backup or backup.address != job.address:
+                    raise invalid()
+    if job.purpose in ("changed", "recovery_email_added", "recovery_email_removed"):
         return None
     if job.purpose == "signup":
         pending = await db.get(PendingSignup, job.parent_id)

@@ -9,10 +9,10 @@ from app.api.auth import source
 from app.auth import throttle
 from app.domain.contracts import Fault
 from app.domain.identity import NewPassword, Strict, address
-from app.infra.models import Account, Email
+from app.infra.models import Email
 from app.infra.oidc import configured
 from app.infra.resources import RT, Runtime
-from app.services.identity import enrollment
+from app.services.identity import enrollment, recovery
 from app.services.identity.challenges import exchange, grant, queue
 from app.services.identity.limits import allowed
 from app.services.identity.registration import DOCUMENTS, VERSION, Registration, complete, reset
@@ -27,8 +27,12 @@ class Destination(Strict):
     email: str = Field(max_length=254)
 
 
+class RecoveryRequest(Destination):
+    alternate: bool = False
+
+
 class Proof(Strict):
-    purpose: Literal["invite", "register", "reset", "email", "old", "signup"]
+    purpose: Literal["invite", "register", "reset", "email", "old", "signup", "recovery"]
     token: SecretStr = Field(min_length=40, max_length=64)
 
 
@@ -122,21 +126,10 @@ async def start(
 
 
 @router.post("/password/forgot", status_code=202)
-async def forgot(body: Destination, rt: RT, request: Request):
+async def forgot(body: RecoveryRequest, rt: RT, request: Request):
     enabled(rt)
     await throttle(rt, "forgot:" + source(request), 10)
-    target = address(body.email).lower()
-    if await allowed(rt, target, "reset"):
-        async with rt.db.begin() as db:
-            row = (
-                await db.execute(
-                    select(Account, Email)
-                    .join(Email)
-                    .where(Email.comparison_key == target, Account.status == "active")
-                )
-            ).first()
-            # Also write a short-lived cancelled row on a miss, without the supplied address.
-            queue(db, row[1].address if row else "", "reset", row[0] if row else None)
+    await recovery.request_reset(rt, body.email, body.alternate)
     return {"message": "Se houver uma conta elegível, enviaremos instruções."}
 
 

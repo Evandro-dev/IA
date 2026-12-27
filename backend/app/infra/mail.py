@@ -7,6 +7,9 @@ from email.message import EmailMessage
 from app.config import Settings
 
 TITLES = {
+    "recovery": "Confirme seu endereço de recuperação",
+    "recovery_email_added": "E-mail de recuperação verificado",
+    "recovery_email_removed": "E-mail de recuperação removido",
     "signup": "Confirme seu cadastro Orion",
     "invite": "Convite para o piloto local",
     "register": "Confirme seu endereço",

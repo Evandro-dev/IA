@@ -11,7 +11,7 @@ from app.api.registration import Destination, enabled
 from app.auth import User, throttle
 from app.domain.contracts import Fault
 from app.domain.identity import Strict, address
-from app.infra.identity_models import Challenge
+from app.infra.identity_models import Challenge, RecoveryEmail
 from app.infra.models import Audit, Email, Session
 from app.infra.resources import RT
 from app.services.identity.challenges import grant, invalid, queue
@@ -52,6 +52,9 @@ async def start(rt: RT, user: User, request: Request, body: Change):
     async with rt.db.begin() as db:
         a, s = await locked(db, rt.cfg, user.id, user.session)
         require_recent(s, "email")
+        backup = await db.get(RecoveryEmail, a.id)
+        if backup and backup.address.lower() == new.lower():
+            raise Fault(422, "email", "O endereço alternativo precisa ser diferente.")
         previous = await db.get(Email, a.id, with_for_update=True)
         parent = None
         if previous:
@@ -136,6 +139,9 @@ async def complete(rt: RT, user: User, request: Request, response: Response, bod
                     )
                 )
             queue(db, g.address, "changed", a)
+            backup = await db.get(RecoveryEmail, a.id)
+            if backup:
+                queue(db, backup.address, "changed", a)
             db.add(Audit(owner=a.id, target=a.id, event="email.changed"))
             await db.execute(delete(Session).where(Session.owner == a.id))
     except IntegrityError:

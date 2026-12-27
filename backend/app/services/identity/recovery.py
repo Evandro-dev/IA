@@ -1,0 +1,94 @@
+"""Verified destinations for password resets. Never resolve a login by recovery email."""
+
+from datetime import UTC, datetime
+from uuid import UUID
+
+from sqlalchemy import delete, select
+
+from app.domain.contracts import Fault
+from app.domain.identity import address
+from app.infra.identity_models import RecoveryEmail
+from app.infra.models import Account, Audit, Email, Session
+from app.infra.resources import Runtime
+
+from .challenges import grant, invalid, queue
+from .limits import allowed
+from .sessions import locked, require_recent
+
+
+async def request_reset(rt: Runtime, email: str, alternate: bool):
+    key = address(email).lower()
+    if not await allowed(rt, key, "reset"):
+        return
+    async with rt.db.begin() as db:
+        row = (
+            await db.execute(
+                select(Account, Email, RecoveryEmail)
+                .join(Email, Email.account_id == Account.id)
+                .outerjoin(RecoveryEmail, RecoveryEmail.account_id == Account.id)
+                .where(Email.comparison_key == key, Account.status == "active")
+            )
+        ).first()
+        target = (row[2] if alternate else row[1]) if row else None
+        if not row or not target or not row[0].password_hash:
+            queue(db, "", "reset")
+        elif not alternate or await allowed(rt, target.address.lower(), "alternate"):
+            queue(db, target.address, "reset", row[0])
+
+
+async def request_contact(rt: Runtime, owner: UUID, sid: UUID, email: str):
+    dest = address(email)
+    async with rt.db.begin() as db:
+        a, s = await locked(db, rt.cfg, owner, sid)
+        require_recent(s, "recovery")
+        primary = await db.get(Email, owner)
+        if not primary or primary.comparison_key == dest.lower():
+            raise Fault(
+                422,
+                "recovery",
+                "É necessário um e-mail principal verificado e um endereço diferente.",
+            )
+        if await allowed(rt, dest.lower(), "recovery"):
+            queue(db, dest, "recovery", a)
+        s.reauth_until = None
+
+
+async def change_contact(rt: Runtime, owner: UUID, sid: UUID, proof: tuple[str, str] | None):
+    async with rt.db.begin() as db:
+        a, s = await locked(db, rt.cfg, owner, sid)
+        require_recent(s, "recovery")
+        primary = await db.get(Email, owner)
+        if not primary:
+            raise Fault(409, "recovery", "Mantenha um e-mail principal verificado.")
+        old = await db.get(RecoveryEmail, owner, with_for_update=True)
+        before = old.address if old else None
+        now = datetime.now(UTC)
+        if proof is not None:
+            g = await grant(db, proof, "recovery")
+            if (
+                g.account_id != owner
+                or g.security_version != a.security_version
+                or g.destination == primary.comparison_key
+            ):
+                raise invalid()
+            g.consumed_at = now
+            if old:
+                old.address, old.verified_at = g.address, now
+            else:
+                db.add(RecoveryEmail(account_id=owner, address=g.address, verified_at=now))
+            action = "recovery_email_added"
+        elif old:
+            await db.delete(old)
+            action = "recovery_email_removed"
+        else:
+            raise Fault(409, "recovery", "Nenhum endereço alternativo verificado.")
+        a.security_version += 1
+        s.security_version = a.security_version
+        s.reauth_until = None
+        await db.execute(delete(Session).where(Session.owner == owner, Session.id != sid))
+        queue(db, primary.address, action, a)
+        if before:
+            queue(db, before, "recovery_email_removed", a)
+        if proof is not None:
+            queue(db, g.address, action, a)
+        db.add(Audit(owner=owner, target=owner, event=action))

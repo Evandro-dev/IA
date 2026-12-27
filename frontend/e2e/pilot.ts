@@ -45,9 +45,9 @@ try {
       { cwd: '..', input: email + '\n', stdio: ['pipe', 'ignore', 'pipe'] },
     );
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  async function proof(purpose: string) {
+  async function proof(purpose: string, recipient = email) {
     for (let i = 0; i < 24; i++) {
-      const search = await client.get('/api/v1/search', { params: { query: 'to:' + email } });
+      const search = await client.get('/api/v1/search', { params: { query: 'to:' + recipient } });
       const result = z
         .object({ messages: z.array(z.object({ ID: z.string() })) })
         .parse(await search.json());
@@ -144,6 +144,25 @@ try {
   await button('Confirmar').click();
   await page.getByText(/Senha redefinida/).waitFor();
   await login(next);
+  if (mode === 'public') {
+    const alternate = 'recovery' + email;
+    await page.goto(origin + '/settings/account');
+    await button('Adicionar').click();
+    await page.getByLabel('Endereço alternativo').fill(alternate);
+    await page.locator('input[name=password]').fill(next);
+    await button('Enviar verificação').click();
+    await page.getByText(/Abra o link enviado/).waitFor();
+    await proof('recovery', alternate);
+    await page.locator('input[name=password]').fill(next);
+    await button('Confirmar').click();
+    await page.getByText(/E-mail alternativo verificado/).waitFor();
+    await page.goto(origin + '/settings/account');
+    await page.getByText(alternate, { exact: true }).waitFor();
+    await button('Remover').click();
+    await page.locator('input[name=password]').fill(next);
+    await button('Confirmar remoção').click();
+    await page.getByText(/E-mail alternativo removido/).waitFor();
+  }
   if (errors.length) throw new Error(errors.join(','));
   console.log(
     (mode === 'public' ? 'Inscrição pública' : 'Convite') +

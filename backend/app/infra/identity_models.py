@@ -6,7 +6,16 @@ from uuid import UUID
 from sqlalchemy import ForeignKey, Index, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.infra.models import Row
+from app.infra.models import Base, Row
+
+
+class RecoveryEmail(Base):
+    __tablename__ = "recovery_emails"
+    account_id: Mapped[UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="RESTRICT"), primary_key=True
+    )
+    address: Mapped[str]
+    verified_at: Mapped[datetime]
 
 
 class PendingSignup(Row):

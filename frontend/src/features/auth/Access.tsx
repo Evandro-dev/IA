@@ -72,18 +72,27 @@ export function Access({
       }
       if (step === 'forgot' || step === 'invite') {
         const path = step === 'forgot' ? '/auth/password/forgot' : '/auth/registration/start';
-        const r = await change('POST', path, csrf, z.object({ message: z.string() }), data);
+        const r = await change(
+          'POST',
+          path,
+          csrf,
+          z.object({ message: z.string() }),
+          step === 'forgot' ? { email: data.email, alternate: data.alternate === 'on' } : data,
+        );
         setStatus(r.message);
         setWait(60);
         return;
       }
-      if (step === 'email' || step === 'old') {
+      if (step === 'email' || step === 'old' || step === 'recovery') {
         const s = await change('POST', '/auth/reauthenticate', session?.csrf ?? '', identity, {
           password: data.password,
-          purpose: 'email',
+          purpose: step === 'recovery' ? 'recovery' : 'email',
         });
         update(s);
-        if (step === 'old') {
+        if (step === 'recovery') {
+          await change('POST', '/me/recovery/complete', s.csrf, z.unknown(), { proof_csrf: csrf });
+          setStatus('E-mail alternativo verificado. As outras sessões foram encerradas.');
+        } else if (step === 'old') {
           await change('POST', '/me/email/start', s.csrf, z.unknown(), {
             email: data.email,
             proof_csrf: csrf,
@@ -127,7 +136,7 @@ export function Access({
     step === 'help' ||
     step === 'done' ||
     (step === 'register' && !options?.documents) ||
-    ((step === 'email' || step === 'old') && !session);
+    ((step === 'email' || step === 'old' || step === 'recovery') && !session);
   return (
     <Dialog title={titles[step]} close={close}>
       <form
@@ -164,6 +173,18 @@ export function Access({
             <input autoComplete="email" className={field} type="email" required name="email" />
           </label>
         )}
+        {step === 'forgot' && (
+          <>
+            <p className="text-muted">
+              Informe seu e-mail principal. Se você usa apenas um provedor de login, recupere o
+              acesso com ele.
+            </p>
+            <label className="flex min-h-10 items-center gap-2">
+              <input name="alternate" type="checkbox" />
+              Usar o e-mail alternativo verificado
+            </label>
+          </>
+        )}
         {(step === 'reset' || step === 'register') && <NewPassword />}
         {step === 'register' && options?.documents && (
           <>
@@ -181,7 +202,7 @@ export function Access({
             </label>
           </>
         )}
-        {(step === 'email' || step === 'old') &&
+        {(step === 'email' || step === 'old' || step === 'recovery') &&
           (session ? (
             <Password label="Confirme sua senha" />
           ) : (
