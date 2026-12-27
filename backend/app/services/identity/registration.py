@@ -9,6 +9,7 @@ from app.domain.identity import NewPassword, ProfileInput
 from app.infra.identity_models import Acceptance, Challenge
 from app.infra.models import Account, Audit, Email, Profile, Session
 from app.infra.resources import Runtime
+from app.services.mail_service import MailService
 
 from .challenges import grant, invalid, notify
 from .credentials import encode
@@ -77,7 +78,7 @@ async def reset(rt: Runtime, proof: tuple[str, str], body: NewPassword):
             .values(revoked_at=g.consumed_at)
         )
         db.add(Audit(owner=a.id, target=a.id, event="password.reset"))
-        await notify(db, a)
+        await notify(db, a, "password_changed")
 
 
 async def create_account(
@@ -101,6 +102,7 @@ async def create_account(
         )
     )
     db.add(Audit(owner=a.id, target=a.id, event="registered"))
+    await MailService.enqueue(db, g.address, "welcome", a, intent=g.id)
     for kind, document in DOCUMENTS.items():
         db.add(
             Acceptance(

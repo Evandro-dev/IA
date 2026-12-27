@@ -14,9 +14,10 @@ from app.domain.identity import Strict, address
 from app.infra.identity_models import Challenge, RecoveryEmail
 from app.infra.models import Audit, Email, Session
 from app.infra.resources import RT
-from app.services.identity.challenges import grant, invalid, queue
+from app.services.identity.challenges import grant, invalid
 from app.services.identity.limits import allowed
 from app.services.identity.sessions import digest, locked, require_recent
+from app.services.mail_service import MailService
 
 router = APIRouter(prefix="/me/email", tags=["account"])
 
@@ -74,7 +75,7 @@ async def start(rt: RT, user: User, request: Request, body: Change):
                             + timedelta(minutes=2 * rt.cfg.verification_minutes),
                         )
                     )
-                    queue(db, previous.address, "old", a, parent)
+                    await MailService.enqueue(db, previous.address, "old", a, parent)
                 return {"next": "old"}
             old = await grant(db, (request.cookies.get("ia_grant", ""), body.proof_csrf), "old")
             if (
@@ -96,7 +97,7 @@ async def start(rt: RT, user: User, request: Request, body: Change):
         if await allowed(rt, new.lower(), "email") and not await db.scalar(
             select(Email.account_id).where(Email.comparison_key == new.lower())
         ):
-            queue(db, new, "email", a, parent)
+            await MailService.enqueue(db, new, "email", a, parent)
     return {"next": "email"}
 
 
@@ -123,7 +124,7 @@ async def complete(rt: RT, user: User, request: Request, response: Response, bod
                     g.destination,
                     authorized=True,
                 )
-                queue(db, previous.address, "changed", a)
+                await MailService.enqueue(db, previous.address, "email_changed", a)
                 previous.address, previous.comparison_key, previous.verified_at = (
                     g.address,
                     g.destination,
@@ -138,10 +139,10 @@ async def complete(rt: RT, user: User, request: Request, response: Response, bod
                         verified_at=now,
                     )
                 )
-            queue(db, g.address, "changed", a)
+            await MailService.enqueue(db, g.address, "email_changed", a)
             backup = await db.get(RecoveryEmail, a.id)
             if backup:
-                queue(db, backup.address, "changed", a)
+                await MailService.enqueue(db, backup.address, "email_changed", a)
             db.add(Audit(owner=a.id, target=a.id, event="email.changed"))
             await db.execute(delete(Session).where(Session.owner == a.id))
     except IntegrityError:

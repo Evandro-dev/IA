@@ -10,8 +10,9 @@ from app.domain.identity import address
 from app.infra.identity_models import RecoveryEmail
 from app.infra.models import Account, Audit, Email, Session
 from app.infra.resources import Runtime
+from app.services.mail_service import MailService
 
-from .challenges import grant, invalid, queue
+from .challenges import grant, invalid
 from .limits import allowed
 from .sessions import locked, require_recent
 
@@ -31,9 +32,9 @@ async def request_reset(rt: Runtime, email: str, alternate: bool):
         ).first()
         target = (row[2] if alternate else row[1]) if row else None
         if not row or not target or not row[0].password_hash:
-            queue(db, "", "reset")
+            await MailService.enqueue(db, "", "reset")
         elif not alternate or await allowed(rt, target.address.lower(), "alternate"):
-            queue(db, target.address, "reset", row[0])
+            await MailService.enqueue(db, target.address, "reset", row[0])
 
 
 async def request_contact(rt: Runtime, owner: UUID, sid: UUID, email: str):
@@ -49,7 +50,7 @@ async def request_contact(rt: Runtime, owner: UUID, sid: UUID, email: str):
                 "É necessário um e-mail principal verificado e um endereço diferente.",
             )
         if await allowed(rt, dest.lower(), "recovery"):
-            queue(db, dest, "recovery", a)
+            await MailService.enqueue(db, dest, "recovery", a)
         s.reauth_until = None
 
 
@@ -86,9 +87,9 @@ async def change_contact(rt: Runtime, owner: UUID, sid: UUID, proof: tuple[str, 
         s.security_version = a.security_version
         s.reauth_until = None
         await db.execute(delete(Session).where(Session.owner == owner, Session.id != sid))
-        queue(db, primary.address, action, a)
+        await MailService.enqueue(db, primary.address, action, a)
         if before:
-            queue(db, before, "recovery_email_removed", a)
+            await MailService.enqueue(db, before, "recovery_email_removed", a)
         if proof is not None:
-            queue(db, g.address, action, a)
+            await MailService.enqueue(db, g.address, action, a)
         db.add(Audit(owner=owner, target=owner, event=action))

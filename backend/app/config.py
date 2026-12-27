@@ -99,6 +99,16 @@ class Settings(BaseSettings):
             raise ValueError("Correio de teste fora do ambiente de teste.")
         if self.mail_backend != "disabled" and self.public_origin not in self.origins:
             raise ValueError("A origem pública deve ser permitida.")
+        if (
+            self.work_mode == "production"
+            and self.mail_backend == "smtp"
+            and (
+                "mailpit" in self.smtp_host.strip().lower()
+                or self.smtp_host.strip().lower().rstrip(".") in {"localhost", "127.0.0.1", "::1"}
+                or self.smtp_port == 1025
+            )
+        ):
+            raise ValueError("Mailpit e SMTP de teste são exclusivos do ambiente local.")
         if self.mail_backend == "smtp" and (
             not self.smtp_host
             or not self.smtp_from

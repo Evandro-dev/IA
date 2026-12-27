@@ -13,9 +13,10 @@ from app.infra.models import Email
 from app.infra.oidc import configured
 from app.infra.resources import RT, Runtime
 from app.services.identity import enrollment, recovery
-from app.services.identity.challenges import exchange, grant, queue
+from app.services.identity.challenges import exchange, grant
 from app.services.identity.limits import allowed
 from app.services.identity.registration import DOCUMENTS, VERSION, Registration, complete, reset
+from app.services.mail_service import MailService
 
 router = APIRouter(prefix="/auth", tags=["registration"])
 GRANT = "ia_grant"
@@ -121,7 +122,7 @@ async def start(
                 select(Email.account_id).where(Email.comparison_key == invite.destination)
             )
         ):
-            queue(db, invite.address, "register", parent=invite.id)
+            await MailService.enqueue(db, invite.address, "register", parent=invite.id)
     return {"message": "Se o convite corresponder ao endereço, enviaremos o link de confirmação."}
 
 

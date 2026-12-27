@@ -102,7 +102,7 @@ class RecoveryTests(PlatformFixture):
         self.assertEqual((await self.client.get("auth/session")).status_code, 401)
         await self.drain()
         for target in (self.email, self.alt):
-            self.assertIn((target, "changed"), self.mail)
+            self.assertIn((target, "password_changed"), self.mail)
 
     async def test_remove_and_invalidate(self):
         await self.enroll()

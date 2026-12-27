@@ -9,6 +9,8 @@ from app.config import Settings
 from app.domain.contracts import Fault
 from app.infra.identity_models import Challenge, Outbox, PendingSignup, RecoveryEmail
 from app.infra.models import Account, Email
+from app.services.mail_service import MailService
+from app.services.mail_templates import NOTICES
 
 from .sessions import digest
 
@@ -19,33 +21,13 @@ def invalid():
     )
 
 
-def queue(
-    db: AsyncSession,
-    destination: str,
-    purpose: str,
-    account: Account | None = None,
-    parent: UUID | None = None,
-):
-    db.add(
-        Outbox(
-            address=destination,
-            purpose=purpose,
-            state="cancelled" if purpose == "reset" and not account else "queued",
-            parent_id=parent,
-            account_id=account.id if account else None,
-            security_version=account.security_version if account else None,
-            expires_at=datetime.now(UTC) + timedelta(minutes=15),
-        )
-    )
-
-
-async def notify(db: AsyncSession, a: Account):
+async def notify(db: AsyncSession, a: Account, purpose: str = "changed"):
     email = await db.get(Email, a.id)
     if email:
-        queue(db, email.address, "changed", a)
+        await MailService.enqueue(db, email.address, purpose, a)
     recovery = await db.get(RecoveryEmail, a.id)
     if recovery:
-        queue(db, recovery.address, "changed", a)
+        await MailService.enqueue(db, recovery.address, purpose, a)
 
 
 async def lock_destination(db: AsyncSession, key: str, purpose: str):
@@ -63,7 +45,11 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
         raise invalid()
     if job.account_id:
         a = await db.get(Account, job.account_id)
-        if not a or a.security_version != job.security_version or a.status != "active":
+        if (
+            not a
+            or a.status != "active"
+            or (job.purpose not in NOTICES and a.security_version != job.security_version)
+        ):
             raise invalid()
         if job.purpose in ("reset", "old"):
             email = await db.get(Email, a.id)
@@ -73,7 +59,7 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
                 backup = await db.get(RecoveryEmail, a.id)
                 if job.purpose != "reset" or not backup or backup.address != job.address:
                     raise invalid()
-    if job.purpose in ("changed", "recovery_email_added", "recovery_email_removed"):
+    if job.purpose in NOTICES:
         return None
     if job.purpose == "signup":
         pending = await db.get(PendingSignup, job.parent_id)

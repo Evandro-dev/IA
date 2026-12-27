@@ -13,8 +13,9 @@ from app.domain.identity import ProfileInput, Strict, address
 from app.infra.identity_models import PendingSignup
 from app.infra.models import Email
 from app.infra.resources import Runtime
+from app.services.mail_service import MailService
 
-from .challenges import grant, invalid, queue
+from .challenges import grant, invalid
 from .credentials import encode, validate
 from .limits import allowed
 from .names import generated
@@ -68,7 +69,7 @@ async def begin(rt: Runtime, data: Application):
                 expires_at=datetime.now(UTC) + timedelta(minutes=rt.cfg.verification_minutes),
             )
             db.add(pending)
-            queue(db, target, "signup", parent=pending.id)
+            await MailService.enqueue(db, target, "signup", parent=pending.id)
     return secret
 
 
@@ -86,7 +87,7 @@ async def resend(rt: Runtime, raw: str, email: str):
             .with_for_update()
         )
         if pending and pending.address.lower() == target and pending.version == VERSION:
-            queue(db, pending.address, "signup", parent=pending.id)
+            await MailService.enqueue(db, pending.address, "signup", parent=pending.id)
 
 
 async def confirm(rt: Runtime, proof: tuple[str, str], browser: str, request_id: UUID):

@@ -30,6 +30,7 @@ from app.auth import require_admin
 from app.config import Settings, settings
 from app.infra.models import Run, Task
 from app.infra.resources import RT, resources
+from app.services.mail_events import metrics as mail_metrics
 
 
 def create_app(cfg: Settings = settings):
@@ -99,6 +100,7 @@ def create_app(cfg: Settings = settings):
                 .group_by(Task.kind, Task.state)
             )
         return {
+            "mail": await mail_metrics(rt),
             "maintenance": [dict(r) for r in queue.mappings()],
             "tasks": {status: count for status, count in states.all()},
             "orphan_objects": await rt.redis.get("ia:v1:storage:orphans"),

@@ -1,0 +1,75 @@
+from datetime import UTC, datetime
+from uuid import UUID
+
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
+
+from app.domain.contracts import Fault, missing
+from app.infra.identity_models import ExternalIdentity
+from app.infra.models import Account, Audit, Session
+from app.infra.oidc import Provider
+from app.infra.resources import Runtime
+
+from .challenges import notify
+from .sessions import issue, locked, require_recent, unauthorized
+
+
+def conflict():
+    return Fault(409, "method", "Método de acesso indisponível. Confira os vínculos da conta.")
+
+
+async def link(rt: Runtime, owner: UUID, sid: UUID, p: Provider, subject: str):
+    try:
+        async with rt.db.begin() as db:
+            a, s = await locked(db, rt.cfg, owner, sid)
+            require_recent(s, "identity")
+            s.reauth_until = None
+            ext = ExternalIdentity(
+                account_id=a.id, provider=p.name, issuer=p.issuer, subject=subject
+            )
+            db.add(ext)
+            await db.flush()
+            db.add(Audit(owner=a.id, target=ext.id, event="identity.linked"))
+            await notify(db, a, "identity_linked")
+    except IntegrityError:
+        raise conflict() from None
+
+
+async def unlink(rt: Runtime, owner: UUID, sid: UUID, key: UUID):
+    async with rt.db.begin() as db:
+        a, s = await locked(db, rt.cfg, owner, sid)
+        require_recent(s, "identity")
+        ext = await db.scalar(
+            select(ExternalIdentity)
+            .where(ExternalIdentity.id == key, ExternalIdentity.account_id == owner)
+            .with_for_update()
+        )
+        if not ext:
+            raise missing()
+        if not a.password_hash or s.method == ext.provider:
+            raise conflict()
+        s.reauth_until = None
+        await db.execute(
+            delete(Session).where(Session.owner == owner, Session.method == ext.provider)
+        )
+        db.add(Audit(owner=owner, target=key, event="identity.unlinked"))
+        await db.delete(ext)
+        await notify(db, a, "identity_unlinked")
+
+
+async def login(rt: Runtime, p: Provider, subject: str, agent: str):
+    async with rt.db.begin() as db:
+        query = select(ExternalIdentity).where(
+            ExternalIdentity.issuer == p.issuer,
+            ExternalIdentity.subject == subject,
+            ExternalIdentity.provider == p.name,
+        )
+        owner = await db.scalar(query.with_only_columns(ExternalIdentity.account_id))
+        if not owner:
+            raise unauthorized()
+        a = await db.get(Account, owner, with_for_update=True)
+        ext = await db.scalar(query.with_for_update())
+        if not a or not ext or ext.account_id != a.id or a.status != "active":
+            raise unauthorized()
+        ext.last_used_at = datetime.now(UTC)
+        return await issue(db, rt.cfg, a, agent, None, p.name)

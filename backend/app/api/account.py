@@ -137,7 +137,7 @@ async def password(rt: RT, user: User, response: Response, body: ChangePassword)
         await db.execute(delete(Session).where(Session.owner == a.id, Session.id != s.id))
         token = rotate(s)
         db.add(Audit(owner=a.id, target=a.id, event="password.changed"))
-        await notify(db, a)
+        await notify(db, a, "password_changed")
         view = await identity(db, a, s)
     cookie(rt, response, token, view)
     return view
