@@ -1,0 +1,14 @@
+# Validation only. Use with compose.test.yaml and compose.mailpit.yaml.
+x-signup: &signup
+  REGISTRATION_MODE: public
+  REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+  PUBLIC_ORIGIN: http://127.0.0.1:48081
+services:
+  api:
+    environment: *signup
+    profiles: [dev-mail]
+  worker:
+    environment: *signup
+    profiles: [dev-mail]
+  mailpit:
+    profiles: [dev-mail]

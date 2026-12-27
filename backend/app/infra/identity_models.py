@@ -1,0 +1,79 @@
+"""Short-lived proof material is separate from user-facing jobs."""
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import ForeignKey, Index, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.infra.models import Row
+
+
+class PendingSignup(Row):
+    __tablename__ = "pending_signups"
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+    address: Mapped[str]
+    full_name: Mapped[str]
+    password_hash: Mapped[str]
+    browser_digest: Mapped[str] = mapped_column(unique=True)
+    version: Mapped[str]
+
+
+class Challenge(Row):
+    __tablename__ = "identity_challenges"
+    __table_args__ = (Index("ix_challenge_destination", "destination", "purpose"),)
+    account_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("accounts.id", ondelete="RESTRICT"), index=True
+    )
+    purpose: Mapped[str]
+    destination: Mapped[str]
+    address: Mapped[str]
+    token_digest: Mapped[str] = mapped_column(unique=True)
+    security_version: Mapped[int | None]
+    parent_id: Mapped[UUID | None]
+    csrf_digest: Mapped[str | None]
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+    consumed_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+    completion_key: Mapped[UUID | None]
+
+
+class Outbox(Row):
+    __tablename__ = "mail_outbox"
+    account_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("accounts.id", ondelete="RESTRICT"), index=True
+    )
+    address: Mapped[str]
+    purpose: Mapped[str]
+    parent_id: Mapped[UUID | None]
+    security_version: Mapped[int | None]
+    state: Mapped[str] = mapped_column(server_default="queued", index=True)
+    attempts: Mapped[int] = mapped_column(server_default="0")
+    expires_at: Mapped[datetime]
+    claimed_at: Mapped[datetime | None]
+    failure: Mapped[str | None]
+
+
+class Acceptance(Row):
+    __tablename__ = "legal_acceptances"
+    __table_args__ = (UniqueConstraint("account_id", "kind", "version", "action"),)
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"))
+    kind: Mapped[str]
+    version: Mapped[str]
+    document_digest: Mapped[str]
+    action: Mapped[str]
+
+
+class ExternalIdentity(Row):
+    __tablename__ = "external_identities"
+    __table_args__ = (
+        UniqueConstraint("issuer", "subject"),
+        UniqueConstraint("account_id", "provider"),
+    )
+    account_id: Mapped[UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="RESTRICT"), index=True
+    )
+    provider: Mapped[str]
+    issuer: Mapped[str]
+    subject: Mapped[str]
+    last_used_at: Mapped[datetime | None]
