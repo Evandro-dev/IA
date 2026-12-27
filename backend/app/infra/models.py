@@ -31,7 +31,7 @@ class Account(Row):
     username_changed_at: Mapped[datetime | None]
     password_changed_at: Mapped[datetime | None]
     username: Mapped[str] = mapped_column(unique=True)
-    password_hash: Mapped[str]
+    password_hash: Mapped[str | None]
     admin: Mapped[bool] = mapped_column(default=False)
     preferences: Mapped[dict[str, object]] = mapped_column(default=dict)
 

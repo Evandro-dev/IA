@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.domain.contracts import Fault
 from app.domain.identity import ProfileInput, Strict, address
-from app.infra.identity_models import PendingSignup
+from app.infra.identity_models import ExternalIdentity, PendingSignup
 from app.infra.models import Email
 from app.infra.resources import Runtime
 from app.services.mail_service import MailService
@@ -23,37 +23,45 @@ from .registration import VERSION, create_account
 from .sessions import digest
 
 
-class Application(Strict):
+class SocialApplication(Strict):
     full_name: str = Field(min_length=1, max_length=120)
     email: str = Field(max_length=254)
-    password: SecretStr = Field(min_length=1, max_length=256)
     accept_terms: StrictBool
     read_privacy: StrictBool
     version: str = Field(max_length=128)
+
+
+class Application(SocialApplication):
+    password: SecretStr = Field(min_length=1, max_length=256)
 
 
 class Completion(Strict):
     request_id: UUID
 
 
-def check_documents(data: Application):
+def check_documents(data: SocialApplication):
     if data.version != VERSION or not data.accept_terms or not data.read_privacy:
         raise Fault(422, "documents", "Confira e aceite os documentos do piloto local.")
 
 
-async def begin(rt: Runtime, data: Application):
+async def begin(rt: Runtime, data: SocialApplication, external: tuple[str, str, str] | None = None):
+    if (external is None) != isinstance(data, Application) or (
+        external and rt.cfg.work_mode != "test"
+    ):
+        raise invalid()
     check_documents(data)
     try:
         profile = ProfileInput(full_name=data.full_name)
     except ValueError:
         raise Fault(422, "name", "Informe um nome válido.") from None
     target = address(data.email)
-    raw = data.password.get_secret_value()
-    validate(raw, raw)
+    raw = data.password.get_secret_value() if isinstance(data, Application) else None
+    if raw is not None:
+        validate(raw, raw)
     secret = secrets.token_urlsafe(32)
     if not await allowed(rt, target.lower(), "signup"):
         return None
-    encoded = await encode(raw, raw)
+    encoded = await encode(raw, raw) if raw is not None else None
     async with rt.db.begin() as db:
         exists = await db.scalar(
             select(Email.account_id).where(Email.comparison_key == target.lower())
@@ -64,6 +72,9 @@ async def begin(rt: Runtime, data: Application):
                 address=target,
                 full_name=profile.full_name,
                 password_hash=encoded,
+                provider=external[0] if external else None,
+                issuer=external[1] if external else None,
+                subject=external[2] if external else None,
                 browser_digest=digest(secret),
                 version=VERSION,
                 expires_at=datetime.now(UTC) + timedelta(minutes=rt.cfg.verification_minutes),
@@ -108,7 +119,9 @@ async def confirm(rt: Runtime, proof: tuple[str, str], browser: str, request_id:
             if not pending or pending.version != VERSION or pending.address != g.address:
                 raise invalid()
             now = datetime.now(UTC)
-            await create_account(
+            if pending.provider and rt.cfg.work_mode != "test":
+                raise invalid()
+            account = await create_account(
                 db,
                 generated(),
                 pending.password_hash,
@@ -116,6 +129,15 @@ async def confirm(rt: Runtime, proof: tuple[str, str], browser: str, request_id:
                 ProfileInput(full_name=pending.full_name),
                 g,
             )
+            if pending.provider:
+                db.add(
+                    ExternalIdentity(
+                        account_id=account.id,
+                        provider=pending.provider,
+                        issuer=pending.issuer,
+                        subject=pending.subject,
+                    )
+                )
             g.consumed_at = now
             g.completion_key = request_id
             await db.delete(pending)

@@ -46,6 +46,18 @@ def enabled(rt: Runtime, registration=False):
         raise Fault(403, "closed", "Operação não disponível nesta instalação.")
 
 
+def bind_browser(rt: Runtime, response: Response, secret: str):
+    response.set_cookie(
+        BROWSER,
+        secret,
+        path="/api/v1/auth",
+        max_age=rt.cfg.verification_minutes * 60,
+        httponly=True,
+        samesite="strict",
+        secure=rt.cfg.public_origin.startswith("https://"),
+    )
+
+
 @router.get("/options")
 async def options(rt: RT):
     active = rt.cfg.mail_backend != "disabled"
@@ -100,15 +112,7 @@ async def start(
         elif isinstance(body, enrollment.Application) and request.url.path.endswith("/start"):
             secret = await enrollment.begin(rt, body)
             if secret:
-                response.set_cookie(
-                    BROWSER,
-                    secret,
-                    path="/api/v1/auth",
-                    max_age=rt.cfg.verification_minutes * 60,
-                    httponly=True,
-                    samesite="strict",
-                    secure=rt.cfg.public_origin.startswith("https://"),
-                )
+                bind_browser(rt, response, secret)
         else:
             raise Fault(422, "application", "Confira os dados do cadastro.")
         return NOTICE

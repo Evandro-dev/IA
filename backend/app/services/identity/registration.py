@@ -65,7 +65,12 @@ async def reset(rt: Runtime, proof: tuple[str, str], body: NewPassword):
     async with rt.db.begin() as db:
         a = await db.get(Account, target, with_for_update=True)
         g = await grant(db, proof, "reset")
-        if not a or a.status != "active" or a.security_version != g.security_version:
+        if (
+            not a
+            or not a.password_hash
+            or a.status != "active"
+            or a.security_version != g.security_version
+        ):
             raise invalid()
         a.password_hash = encoded
         a.password_policy = "nfc"
@@ -82,13 +87,13 @@ async def reset(rt: Runtime, proof: tuple[str, str], body: NewPassword):
 
 
 async def create_account(
-    db, username: str, encoded: str, now: datetime, body: ProfileInput, g: Challenge
+    db, username: str, encoded: str | None, now: datetime, body: ProfileInput, g: Challenge
 ):
     a = Account(
         username=username,
         password_hash=encoded,
         password_policy="nfc",
-        password_changed_at=now,
+        password_changed_at=now if encoded else None,
     )
     db.add(a)
     await db.flush()
@@ -113,3 +118,4 @@ async def create_account(
                 action="accept" if kind == "terms" else "acknowledge",
             )
         )
+    return a

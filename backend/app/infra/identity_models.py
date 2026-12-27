@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import ForeignKey, Index, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infra.models import Base, Row
@@ -23,7 +23,16 @@ class PendingSignup(Row):
     expires_at: Mapped[datetime] = mapped_column(index=True)
     address: Mapped[str]
     full_name: Mapped[str]
-    password_hash: Mapped[str]
+    __table_args__ = (
+        CheckConstraint(
+            "(password_hash IS NOT NULL AND provider IS NULL AND issuer IS NULL AND subject IS NULL) OR (password_hash IS NULL AND provider IS NOT NULL AND issuer IS NOT NULL AND subject IS NOT NULL)",
+            name="ck_signup_method",
+        ),
+    )
+    provider: Mapped[str | None]
+    issuer: Mapped[str | None]
+    subject: Mapped[str | None]
+    password_hash: Mapped[str | None]
     browser_digest: Mapped[str] = mapped_column(unique=True)
     version: Mapped[str]
 

@@ -1,0 +1,131 @@
+import time
+import unittest
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
+
+from authlib.common.errors import AuthlibBaseError
+from joserfc import jwt
+from joserfc.errors import JoseError
+from joserfc.jwk import RSAKey
+
+from app.infra.oidc import Provider, subject
+from tests.test_platform import PlatformFixture
+
+
+class OidcClaims(unittest.TestCase):
+    def test_signed_id_token(self):
+        p = Provider(
+            "google", "https://accounts.google.com", "test", "fixture", "https://localhost/callback"
+        )
+        key = RSAKey.generate_key(2048, parameters={"kid": "test"})
+        keys = {"keys": [key.as_dict(private=False)]}
+
+        def check(**changes):
+            claims = {
+                "iss": p.issuer,
+                "aud": p.client_id,
+                "sub": "abc",
+                "iat": int(time.time()),
+                "exp": int(time.time()) + 120,
+                "nonce": "nonce",
+                **changes,
+            }
+            token = jwt.encode({"alg": "RS256", "kid": "test"}, claims, key)
+            return subject(p, "nonce", {"id_token": token}, keys)
+
+        self.assertEqual(check(), "abc")
+        for bad in [
+            {"iss": "https://other.invalid"},
+            {"aud": "other"},
+            {"exp": 1},
+            {"nonce": "invalid"},
+            {"azp": "other"},
+        ]:
+            with (
+                self.subTest(claim=bad),
+                self.assertRaises((ValueError, JoseError, AuthlibBaseError)),
+            ):
+                check(**bad)
+        tenant = str(uuid4())
+        original = p
+        p = Provider(
+            "microsoft",
+            "https://login.microsoftonline.com/" + tenant + "/v2.0",
+            "test",
+            "fixture",
+            "https://localhost/callback",
+        )
+        self.assertEqual(check(tid=tenant), "abc")
+        with self.assertRaises(ValueError):
+            check(tid=str(uuid4()))
+        p = original
+        keys["keys"] = [
+            RSAKey.generate_key(2048, parameters={"kid": "test"}).as_dict(private=False)
+        ]
+        with self.assertRaises(JoseError):
+            check()
+
+
+class Federation(PlatformFixture):
+    async def test_unconfigured(self):
+        self.assertEqual((await self.client.get("auth/options")).json()["providers"], [])
+        self.assertEqual(
+            (
+                await self.client.post("auth/oidc/google/start", json={"action": "login"})
+            ).status_code,
+            404,
+        )
+
+    async def test_explicit_link_login_and_unlink(self):
+        self.client.base_url = "https://localhost/api/v1/"
+        p = Provider(
+            "google", "https://accounts.google.com", "test", "fixture", "https://localhost/callback"
+        )
+        self.enterContext(patch("app.infra.oidc.configured", return_value={"google": p}))
+        self.enterContext(
+            patch(
+                "app.infra.oidc.metadata",
+                return_value={"authorization_endpoint": "https://accounts.google.com/example"},
+            )
+        )
+        self.enterContext(patch("app.infra.oidc.resolve", return_value=uuid4().hex))
+
+        async def external(action):
+            res = await self.client.post("auth/oidc/google/start", json={"action": action})
+            self.assertEqual(res.status_code, 200, res.text)
+            params = parse_qs(urlsplit(res.json()["url"]).query)
+            self.assertEqual(params["scope"], ["openid"])
+            self.assertEqual(params["code_challenge_method"], ["S256"])
+            self.assertIn("nonce", params)
+            path = "auth/oidc/google/callback?code=stub&state=" + params["state"][0]
+            result = await self.client.get(path)
+            self.assertEqual(result.headers["location"], "/login#provider-confirm")
+            self.assertIn("provider-error", (await self.client.get(path)).headers["location"])
+            return await self.client.post("auth/oidc/complete", json={})
+
+        self.assertEqual((await external("login")).status_code, 401)
+        await self.login()
+
+        async def recent():
+            s = await self.client.post(
+                "auth/reauthenticate", json={"password": self.password, "purpose": "identity"}
+            )
+            self.client.headers["X-CSRF-Token"] = s.json()["csrf"]
+
+        await recent()
+        self.assertEqual((await external("link")).status_code, 200)
+        links = (await self.client.get("me/identities")).json()
+        self.assertNotIn("subject", links[0])
+        blocked = await self.client.post("auth/oidc/google/start", json={"action": "login"})
+        self.assertEqual(blocked.status_code, 403)
+        stale = self.client.cookies["ia_session"]
+        await self.client.delete("auth/session")
+        self.client.cookies.set("ia_session", stale, domain="localhost.local")
+        res = await external("login")
+        self.assertEqual(res.json()["id"], str(self.account.id))
+        await self.login()
+        await recent()
+        self.assertEqual(
+            (await self.client.delete("me/identities/" + links[0]["id"])).status_code, 204
+        )

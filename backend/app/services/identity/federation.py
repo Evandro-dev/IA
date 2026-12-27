@@ -1,7 +1,7 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.domain.contracts import Fault, missing
@@ -11,7 +11,7 @@ from app.infra.oidc import Provider
 from app.infra.resources import Runtime
 
 from .challenges import notify
-from .sessions import issue, locked, require_recent, unauthorized
+from .sessions import identity, issue, locked, require_recent, rotate, unauthorized
 
 
 def conflict():
@@ -46,7 +46,12 @@ async def unlink(rt: Runtime, owner: UUID, sid: UUID, key: UUID):
         )
         if not ext:
             raise missing()
-        if not a.password_hash or s.method == ext.provider:
+        remaining = await db.scalar(
+            select(func.count())
+            .select_from(ExternalIdentity)
+            .where(ExternalIdentity.account_id == owner, ExternalIdentity.id != key)
+        )
+        if (not a.password_hash and not remaining) or s.method == ext.provider:
             raise conflict()
         s.reauth_until = None
         await db.execute(
@@ -73,3 +78,26 @@ async def login(rt: Runtime, p: Provider, subject: str, agent: str):
             raise unauthorized()
         ext.last_used_at = datetime.now(UTC)
         return await issue(db, rt.cfg, a, agent, None, p.name)
+
+
+async def reauthenticate(rt: Runtime, owner: UUID, sid: UUID, p: Provider, subject: str):
+    async with rt.db.begin() as db:
+        a, s = await locked(db, rt.cfg, owner, sid)
+        ext = await db.scalar(
+            select(ExternalIdentity)
+            .where(
+                ExternalIdentity.issuer == p.issuer,
+                ExternalIdentity.subject == subject,
+                ExternalIdentity.provider == p.name,
+                ExternalIdentity.account_id == owner,
+            )
+            .with_for_update()
+        )
+        if not ext:
+            raise unauthorized()
+        token = rotate(s)
+        s.authenticated_at = datetime.now(UTC)
+        s.reauth_until = s.authenticated_at + timedelta(minutes=rt.cfg.reauth_minutes)
+        s.reauth_purpose = "identity"
+        db.add(Audit(owner=owner, target=sid, event="reauth.identity"))
+        return await identity(db, a, s), token

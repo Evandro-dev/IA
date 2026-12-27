@@ -77,7 +77,7 @@ async def encode(password: str, confirmation: str):
 def verify(encoded: str, password: str):
     try:
         return hasher.verify(encoded, password)
-    except InvalidHashError, VerificationError:
+    except (InvalidHashError, VerificationError):
         return False
 
 
@@ -87,7 +87,7 @@ def for_policy(row: Account | None, value: str):
 
 async def upgraded_hash(row: Account, value: str):
     """Only called after verification. Preserve the credential's input policy."""
-    if not hasher.check_needs_rehash(row.password_hash):
+    if not row.password_hash or not hasher.check_needs_rehash(row.password_hash):
         return None
     async with LIMIT:
         return await run_in_threadpool(hasher.hash, for_policy(row, value))
@@ -96,5 +96,7 @@ async def upgraded_hash(row: Account, value: str):
 async def matches(row: Account | None, value: str):
     value = for_policy(row, value)
     async with LIMIT:
-        valid = await run_in_threadpool(verify, row.password_hash if row else DUMMY, value)
-    return bool(valid and row and row.status == "active")
+        valid = await run_in_threadpool(
+            verify, row.password_hash if row and row.password_hash else DUMMY, value
+        )
+    return bool(valid and row and row.password_hash and row.status == "active")
