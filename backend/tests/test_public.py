@@ -149,6 +149,9 @@ class PublicEnrollment(PlatformFixture):
             self.client.headers["X-CSRF-Token"] = r.json()["csrf"]
 
         await reauth()
+        for invalid in [1, "true", False]:
+            request = {"username": "newname", "confirm": invalid}
+            self.assertEqual((await self.client.patch("me/username", json=request)).status_code, 422)
         self.assertEqual((await rename("Admin")).status_code, 422)
         value = "user" + self.name[:10]
         self.assertEqual((await rename(value.upper())).json()["username"], value)

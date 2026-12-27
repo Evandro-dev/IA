@@ -6,6 +6,7 @@ import { z } from 'zod';
 const origin = 'http://127.0.0.1:48081';
 const email = 'pilot' + randomUUID().replaceAll('-', '') + '@example.org';
 const password = randomUUID();
+const handle = 'teste' + randomUUID().replaceAll('-', '').slice(0, 12);
 const client = await request.newContext({ baseURL: 'http://127.0.0.1:48025' });
 const browser = await chromium.launch();
 try {
@@ -46,7 +47,7 @@ try {
     );
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   async function proof(purpose: string, recipient = email) {
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 60; i++) {
       const search = await client.get('/api/v1/search', { params: { query: 'to:' + recipient } });
       const result = z
         .object({ messages: z.array(z.object({ ID: z.string() })) })
@@ -96,9 +97,9 @@ try {
     await button('Confirmar').click();
   }
   await page.getByText(/Conta criada/).waitFor();
-  async function login(value: string) {
+  async function login(value: string, identifier = email) {
     await page.goto(origin + '/login');
-    await page.locator('input[name=username]').fill(email);
+    await page.locator('input[name=username]').fill(identifier);
     await button('Continuar').click();
     await page.locator('input[name=password]').fill(value);
     await button('Acessar espaço de trabalho').click();
@@ -113,6 +114,15 @@ try {
   await page.getByRole('dialog').getByLabel('Nome de exibição').fill('Piloto');
   await button('Salvar perfil').click();
   await page.getByText('Perfil salvo.').waitFor();
+  if (mode === 'public') {
+    await button('Editar nome de usuário').click();
+    await page.getByLabel('Novo nome de usuário').fill(handle);
+    await page.locator('input[name=password]').fill(password);
+    await page.getByLabel(/Entendo que meu login/).check();
+    await button('Salvar nome de usuário').click();
+    await page.getByText('Nome de usuário atualizado.').waitFor();
+    await page.getByText(handle, { exact: true }).waitFor();
+  }
   await page.getByRole('link', { name: 'Segurança e login' }).click();
   await page.getByRole('button', { name: /Senha Gerencie/ }).click();
   await page.locator('input[name=current]').fill(password);
@@ -130,7 +140,7 @@ try {
   await button('Perfil de Piloto').click();
   await page.getByRole('menuitem', { name: 'Sair' }).click();
   await button('Entrar').waitFor();
-  await login(changed);
+  await login(changed, mode === 'public' ? handle : email);
   await button('Perfil de Piloto').click();
   await page.getByRole('menuitem', { name: 'Sair' }).click();
   await button('Entrar').waitFor();

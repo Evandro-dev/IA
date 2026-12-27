@@ -57,6 +57,7 @@ async def identity(db: AsyncSession, a: Account, s: Session):
         csrf=s.csrf,
         expires_at=s.expires_at,
         method=s.method,
+        has_password=bool(a.password_hash),
         display_name=(profile.display_name or profile.full_name) if profile else None,
     )
 

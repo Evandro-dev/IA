@@ -3,7 +3,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Response
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, StrictBool, field_validator
 from sqlalchemy import delete
 
 from app.api.auth import clear, cookie
@@ -38,7 +38,14 @@ class Reauth(Strict):
 
 class UsernameChange(Strict):
     username: str = Field(min_length=3, max_length=30)
-    confirm: Literal[True]
+    confirm: StrictBool
+
+    @field_validator("confirm")
+    @classmethod
+    def confirmed(cls, value: bool):
+        if not value:
+            raise ValueError("Confirme a mudança do nome de usuário.")
+        return value
 
 
 @router.patch("/me/username")

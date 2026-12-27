@@ -9,6 +9,7 @@ import { useOptions } from '../auth/options';
 import { Row, Group } from '../settings/Rows';
 import { LoadState } from '../settings/LoadState';
 import { useResource } from '../settings/useResource';
+import { Username } from './Username';
 import { Recovery } from './Recovery';
 import { EmailChange } from './EmailChange';
 
@@ -44,7 +45,7 @@ export function Account({ session, update }: AccountProps) {
     [error, fail] = useState(''),
     [status, done] = useState('');
   if (!p) return <LoadState {...data} />;
-  const showUser = !/^u_[0-9a-f]{32}$/.test(session.username);
+  const local = session.has_password !== false;
   function button(label: string, field: NonNullable<typeof editing>) {
     return (
       <button
@@ -94,14 +95,7 @@ export function Account({ session, update }: AccountProps) {
           <span>{p.full_name || 'Não informado'}</span>
           {button('Editar nome', 'name')}
         </Row>
-        {showUser && (
-          <Row
-            label="Nome de usuário"
-            description="Seu identificador para entrar nesta instalação."
-          >
-            <span>{session.username}</span>
-          </Row>
-        )}
+        <Username session={session} update={update} />
         <Row
           label="E-mail"
           description={
@@ -113,7 +107,8 @@ export function Account({ session, update }: AccountProps) {
           }
         >
           <span>{p.email || 'Não vinculado'}</span>
-          {options?.recovery_enabled &&
+          {local &&
+            options?.recovery_enabled &&
             button(p.email ? 'Alterar e-mail' : 'Adicionar e-mail', 'email')}
         </Row>
         <Row label="Fuso horário" description="Usado para exibir datas e horários.">
@@ -121,10 +116,12 @@ export function Account({ session, update }: AccountProps) {
           {button('Editar fuso horário', 'zone')}
         </Row>
       </Group>
-      {p.verified && options?.recovery_enabled && <Recovery session={session} update={update} />}
+      {local && p.verified && options?.recovery_enabled && (
+        <Recovery session={session} update={update} />
+      )}
       <Group title="Perfil">
         <Row label="Nome de exibição" description="Como você aparece na barra lateral.">
-          <span>{p.display_name || p.full_name || session.username}</span>
+          <span>{p.display_name || p.full_name || 'Minha conta'}</span>
           {button('Editar nome de exibição', 'display')}
         </Row>
         <details className="group">

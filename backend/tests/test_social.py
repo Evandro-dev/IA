@@ -137,6 +137,7 @@ class SocialTests(PlatformFixture):
         self.assertEqual(login.status_code, 200)
         self.client.headers["X-CSRF-Token"] = login.json()["csrf"]
         self.assertEqual(login.json()["method"], "github")
+        self.assertFalse(login.json()["has_password"])
         self.assertNotIn("simulated", login.text)
         await self.authorize("reauthenticate")
         auth = await self.client.post("auth/oidc/complete", json={})
