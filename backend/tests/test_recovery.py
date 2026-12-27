@@ -1,8 +1,10 @@
 import asyncio
 from datetime import UTC, datetime
+from time import perf_counter
 from unittest.mock import patch
 
 from app.infra.models import Email
+from app.services.identity.limits import MINIMUM_SECONDS
 from app.services.mail_delivery import send_next
 from tests.test_platform import PlatformFixture
 
@@ -123,6 +125,24 @@ class RecoveryTests(PlatformFixture):
             ).status_code,
             400,
         )
+
+    async def test_neutral_time_floor_for_all_channels(self):
+        await self.enroll()
+        replies = set()
+        for email, alternate in [
+            (self.alt, False),
+            (self.email, True),
+            (self.email, True),  # destination in cooldown
+            ("missing" + self.alt, True),
+        ]:
+            start = perf_counter()
+            response = await self.client.post(
+                "auth/password/forgot", json={"email": email, "alternate": alternate}
+            )
+            self.assertGreaterEqual(perf_counter() - start, MINIMUM_SECONDS["recovery"] - 0.005)
+            self.assertEqual(response.status_code, 202)
+            replies.add(response.content)
+        self.assertEqual(len(replies), 1)
 
     async def test_primary_required(self):
         await self.reauth()

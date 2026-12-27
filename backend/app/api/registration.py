@@ -14,7 +14,7 @@ from app.infra.oidc import configured
 from app.infra.resources import RT, Runtime
 from app.services.identity import enrollment, recovery
 from app.services.identity.challenges import exchange, grant
-from app.services.identity.limits import allowed
+from app.services.identity.limits import allowed, neutral_response
 from app.services.identity.registration import DOCUMENTS, VERSION, Registration, complete, reset
 from app.services.mail_service import MailService
 
@@ -108,9 +108,11 @@ async def start(
     await throttle(rt, "start:" + source(request), 10)
     if rt.cfg.signup_mode == "public":
         if request.url.path.endswith("/resend") and isinstance(body, Destination):
-            await enrollment.resend(rt, request.cookies.get(BROWSER, ""), body.email)
+            async with neutral_response("resend"):
+                await enrollment.resend(rt, request.cookies.get(BROWSER, ""), body.email)
         elif isinstance(body, enrollment.Application) and request.url.path.endswith("/start"):
-            secret = await enrollment.begin(rt, body)
+            async with neutral_response("signup"):
+                secret = await enrollment.begin(rt, body)
             if secret:
                 bind_browser(rt, response, secret)
         else:
@@ -134,7 +136,8 @@ async def start(
 async def forgot(body: RecoveryRequest, rt: RT, request: Request):
     enabled(rt)
     await throttle(rt, "forgot:" + source(request), 10)
-    await recovery.request_reset(rt, body.email, body.alternate)
+    async with neutral_response("recovery"):
+        await recovery.request_reset(rt, body.email, body.alternate)
     return {"message": "Se houver uma conta elegível, enviaremos instruções."}
 
 

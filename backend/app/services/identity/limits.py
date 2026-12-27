@@ -1,8 +1,24 @@
+import asyncio
+from contextlib import asynccontextmanager
+from typing import Literal
+
 from app.auth import throttle
 from app.domain.contracts import Fault
 from app.infra.resources import Runtime
 
 from .sessions import digest
+
+# Minimum elapsed time for a neutral response. Sleep only after releasing DB locks.
+MINIMUM_SECONDS = {"signup": 0.45, "recovery": 0.2, "resend": 0.2}
+
+
+@asynccontextmanager
+async def neutral_response(operation: Literal["signup", "recovery", "resend"]):
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + MINIMUM_SECONDS[operation]
+    yield
+    if (remaining := deadline - loop.time()) > 0:
+        await asyncio.sleep(remaining)
 
 
 async def allowed(rt: Runtime, key: str, purpose: str):

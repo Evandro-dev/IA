@@ -1,5 +1,6 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
+from time import perf_counter
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -7,7 +8,9 @@ from sqlalchemy import select, update
 
 from app.infra.identity_models import Outbox, PendingSignup
 from app.infra.models import Account, Email
+from app.services.identity.limits import MINIMUM_SECONDS
 from app.services.identity.registration import VERSION
+from app.services.identity.sessions import digest
 from app.services.mail_delivery import send_next
 from tests.test_platform import PlatformFixture
 
@@ -58,7 +61,9 @@ class PublicEnrollment(PlatformFixture):
             self.assertEqual(
                 (await self.client.post(path, json={**self.body, **change})).status_code, 422
             )
+        start = perf_counter()
         r = await self.client.post(path, json=self.body)
+        self.assertGreaterEqual(perf_counter() - start, MINIMUM_SECONDS["signup"] - 0.005)
         self.assertEqual(r.status_code, 202)
         self.assertEqual(
             (await self.client.post("auth/verification/resend", json={"email": self.email})).text,
@@ -134,6 +139,18 @@ class PublicEnrollment(PlatformFixture):
             403,
         )
 
+    async def test_login_window_precedes_credential_check(self):
+        key = "ia:v1:limit:login:" + digest(self.name)
+        await self.rt.redis.set(key, "10", ex=60)
+        with patch("app.api.auth.matches") as verify:
+            response = await self.client.post(
+                "auth/login", json={"identifier": self.name, "password": self.password}
+            )
+            self.assertEqual(response.status_code, 429)
+            verify.assert_not_called()
+        self.assertTrue(0 < await self.rt.redis.ttl(key) <= 60)
+        self.assertEqual((await self.client.get("auth/session")).status_code, 401)
+
     async def test_username(self):
         await self.login()
 
@@ -151,7 +168,9 @@ class PublicEnrollment(PlatformFixture):
         await reauth()
         for invalid in [1, "true", False]:
             request = {"username": "newname", "confirm": invalid}
-            self.assertEqual((await self.client.patch("me/username", json=request)).status_code, 422)
+            self.assertEqual(
+                (await self.client.patch("me/username", json=request)).status_code, 422
+            )
         self.assertEqual((await rename("Admin")).status_code, 422)
         value = "user" + self.name[:10]
         self.assertEqual((await rename(value.upper())).json()["username"], value)
