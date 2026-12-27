@@ -1,0 +1,47 @@
+**
+!Dockerfile
+
+# Backend
+!backend/
+!backend/app/
+!backend/app/**/*.py
+!backend/migrations/
+!backend/migrations/**
+!backend/alembic.ini
+!backend/requirements.txt
+
+# Frontend
+!frontend/
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/src/
+!frontend/src/**
+!frontend/e2e/
+!frontend/e2e/**
+!frontend/*.ts
+!frontend/tsconfig.json
+
+# Node.js
+**/node_modules
+**/dist
+**/coverage
+**/playwright-report
+**/test-results
+**/*.tsbuildinfo
+**/.npm
+
+# Python
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.ruff_cache
+**/.pytest_cache
+
+# Security
+**/.env*
+**/.secrets
+
+# Development
+**/.git
+**/.vscode

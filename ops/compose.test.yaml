@@ -1,0 +1,19 @@
+# Sobreposição somente para o projeto ia-validation, com rede e volumes próprios.
+services:
+  postgres:
+    ports: ["127.0.0.1:55484:5432"]
+    networks: [data, validation]
+  redis:
+    ports: ["127.0.0.1:56484:6379"]
+    networks: [data, validation]
+  api:
+    ports: !override ["127.0.0.1:48081:8000"]
+networks:
+  validation: {}
+secrets:
+  postgres_password: {file: ./.tools/validation/postgres_password}
+  ia_password: {file: ./.tools/validation/ia_password}
+  redis_password: {file: ./.tools/validation/redis_password}
+  redis_conf: {file: ./.tools/validation/redis.conf}
+  database_url: {file: ./.tools/validation/database_url}
+  redis_url: {file: ./.tools/validation/redis_url}

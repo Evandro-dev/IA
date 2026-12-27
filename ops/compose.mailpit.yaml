@@ -1,0 +1,32 @@
+# Optional, local-only invitation pilot. No relaying or persistent mailbox.
+x-mail: &mail
+  REGISTRATION_MODE: invite
+  MAIL_BACKEND: smtp
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  SMTP_STARTTLS: "false"
+  SMTP_FROM: pilot@example.org
+  PUBLIC_ORIGIN: ${IA_PILOT_ORIGIN:-http://localhost:8000}
+  ORIGINS: '["http://localhost:8000","http://127.0.0.1:8000","http://127.0.0.1:48081","http://localhost:5173","http://127.0.0.1:5173"]'
+services:
+  api:
+    environment: *mail
+  worker:
+    environment: *mail
+    depends_on:
+      mailpit:
+        condition: service_started
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    mem_limit: 96m
+    cpus: 0.5
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      MP_MAX_MESSAGES: "50"
+      MP_MAX_AGE: 2h
+      MP_DISABLE_VERSION_CHECK: "true"
+    ports: ["127.0.0.1:${IA_MAIL_PORT:-48025}:8025"]
+    networks: [data, mailbox]
+networks:
+  mailbox: {}

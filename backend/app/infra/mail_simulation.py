@@ -25,7 +25,7 @@ def retry_delay(raw: str):
         return min(86400, int(raw[:10]))
     try:
         return max(0, int((parsedate_to_datetime(raw) - datetime.now(UTC)).total_seconds()) + 1)
-    except TypeError, ValueError, OverflowError:
+    except (TypeError, ValueError, OverflowError):
         return 0
 
 

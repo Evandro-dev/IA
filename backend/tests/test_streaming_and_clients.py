@@ -1,36 +1,21 @@
-import os
-import sys
 import unittest
-from pathlib import Path
 
-BACKEND_ROOT = Path(__file__).resolve().parents[1]
-if str(BACKEND_ROOT) not in sys.path:
-    sys.path.insert(0, str(BACKEND_ROOT))
-
-os.environ["OPENAI_API_KEY"] = "test-key-local-only"
-
-from app.api.openai.allowed_tools import build_allowed_tools_choice  # noqa: E402
-from app.api.openai.streaming.tool_outputs import build_tool_outputs  # noqa: E402
-from app.routes.platform_APIs.files_API.validation import (  # noqa: E402
-    validate_extension_for_purpose as validate_file_extension,
-    validate_mime_type_for_purpose as validate_file_mime_type,
-    validate_purpose as validate_file_purpose,
-)
-from app.routes.platform_APIs.uploads_API.validation import (  # noqa: E402
-    MAX_UPLOAD_SIZE,
-    validate_extension_for_purpose as validate_upload_extension,
-    validate_mime_type_for_purpose as validate_upload_mime_type,
-)
-from app.routes.responses.streaming.metadata import annotation_context_snippet  # noqa: E402
-from app.routes.responses.streaming.metadata import artifact_key_from_entry  # noqa: E402
-from app.routes.responses.streaming.metadata import build_metadata_payload  # noqa: E402
-from app.routes.responses.streaming.metadata import extract_sandbox_paths  # noqa: E402
-from app.routes.responses.streaming.metadata import (  # noqa: E402
+from app.ai.functions import build_tool_outputs
+from app.ai.metadata import (
+    annotation_context_snippet,
+    artifact_key_from_entry,
+    build_metadata_payload,
     conversation_id_from_response,
+    extract_sandbox_paths,
     serialize_response_event,
 )
-from app.routes.telemetry.backend import format_backend_payload  # noqa: E402
-from app.routes.telemetry.http import build_frontend_telemetry_message  # noqa: E402
+from app.ai.tools import build_allowed_tools_choice
+from app.domain.formats import MAX_UPLOAD_SIZE
+from app.domain.formats import validate_extension_for_purpose as validate_file_extension
+from app.domain.formats import validate_extension_for_purpose as validate_upload_extension
+from app.domain.formats import validate_mime_type_for_purpose as validate_file_mime_type
+from app.domain.formats import validate_mime_type_for_purpose as validate_upload_mime_type
+from app.domain.formats import validate_purpose as validate_file_purpose
 
 
 class StreamingMetadataTests(unittest.TestCase):
@@ -41,7 +26,6 @@ class StreamingMetadataTests(unittest.TestCase):
             "status": "completed",
             "model": "model_test",
         }
-
         self.assertEqual(conversation_id_from_response(payload), "conv_test")
         self.assertEqual(
             serialize_response_event(payload),
@@ -56,10 +40,7 @@ class StreamingMetadataTests(unittest.TestCase):
     def test_generated_artifact_filters_duplicate_container_file_source(self):
         payload = build_metadata_payload(
             output_items=[
-                {
-                    "type": "message",
-                    "content": [{"type": "output_text", "text": "Arquivo gerado."}],
-                }
+                {"type": "message", "content": [{"type": "output_text", "text": "Arquivo gerado."}]}
             ],
             annotations=[
                 {
@@ -69,14 +50,12 @@ class StreamingMetadataTests(unittest.TestCase):
                 }
             ],
         )
-
         self.assertEqual(payload["sources"], [])
         self.assertEqual(len(payload["generated_artifacts"]), 1)
         self.assertEqual(payload["generated_artifacts"][0]["file_id"], "file_test")
 
     def test_artifact_key_prefers_file_id_when_filename_is_absent(self):
         entry = {"file_id": "file_test", "container_id": "cntr_test", "label": "file_test"}
-
         self.assertEqual(artifact_key_from_entry(entry), "artifact:file:file_test")
 
     def test_nested_response_event_uses_response_payload(self):
@@ -90,7 +69,6 @@ class StreamingMetadataTests(unittest.TestCase):
                 "model": "model_test",
             },
         }
-
         self.assertEqual(
             serialize_response_event(event),
             {
@@ -105,9 +83,7 @@ class StreamingMetadataTests(unittest.TestCase):
         text = "inicio\n\nalvo importante para citar"
         start = text.index("alvo")
         end = start + len("alvo importante")
-
         snippet = annotation_context_snippet(text, start, end)
-
         self.assertIsNotNone(snippet)
         self.assertIn("alvo importante", snippet or "")
 
@@ -128,7 +104,6 @@ class StreamingMetadataTests(unittest.TestCase):
                 },
             ],
         )
-
         self.assertEqual(len(payload["output_items"]), 3)
         self.assertEqual(payload["sources"][0]["url"], "https://example.com")
 
@@ -143,9 +118,7 @@ class ClientHelperTests(unittest.TestCase):
     def test_allowed_tools_accepts_mcp_and_function_shorthand(self):
         self.assertEqual(
             build_allowed_tools_choice(
-                allowed_tools=["mcp:server:tool", "custom_fn"],
-                tool_index={},
-                mode="auto",
+                allowed_tools=["mcp:server:tool", "custom_fn"], tool_index={}, mode="auto"
             ),
             {
                 "type": "allowed_tools",
@@ -159,12 +132,11 @@ class ClientHelperTests(unittest.TestCase):
 
     def test_allowed_tools_invalid_mode_falls_back_to_auto(self):
         payload = build_allowed_tools_choice(
-            allowed_tools=["custom_fn"],
-            tool_index={},
-            mode="invalid",
+            allowed_tools=["custom_fn"], tool_index={}, mode="invalid"
         )
-
         self.assertIsNotNone(payload)
+        if payload is None:
+            self.fail("Missing tool choice")
         self.assertEqual(payload["mode"], "auto")
 
     def test_file_and_upload_validation_stays_exported(self):
@@ -177,7 +149,8 @@ class ClientHelperTests(unittest.TestCase):
 
 
 class ToolOutputHelperTests(unittest.IsolatedAsyncioTestCase):
-    async def test_build_tool_outputs_supports_dict_required_action(self):
+    async def test_build_tool_outputs_supports_responses(self):
+
         async def run_tool(name, payload, kind):
             self.assertEqual(name, "calc")
             self.assertEqual(payload, {"x": 1})
@@ -186,49 +159,20 @@ class ToolOutputHelperTests(unittest.IsolatedAsyncioTestCase):
 
         event = {
             "response": {
-                "required_action": {
-                    "type": "submit_tool_outputs",
-                    "submit_tool_outputs": {
-                        "tool_calls": [
-                            {
-                                "id": "call_1",
-                                "function": {
-                                    "name": "calc",
-                                    "arguments": "{\"x\": 1}",
-                                },
-                            }
-                        ]
-                    },
-                }
+                "output": [
+                    {
+                        "type": "function_call",
+                        "call_id": "call_1",
+                        "name": "calc",
+                        "arguments": '{"x":1}',
+                    }
+                ]
             }
         }
-
         self.assertEqual(
             await build_tool_outputs(event, run_tool),
-            [{"tool_call_id": "call_1", "output": "ok-calc"}],
+            [{"type": "function_call_output", "call_id": "call_1", "output": "ok-calc"}],
         )
-
-
-class TelemetryHelperTests(unittest.TestCase):
-    def test_backend_payload_classifies_openai_events(self):
-        payload = format_backend_payload("openai.files.list.start", {"ok": True})
-
-        self.assertEqual(payload["flow"], "BE -> OPENAI")
-        self.assertEqual(payload["source"], "OPENAI")
-        self.assertEqual(payload["payload"], {"ok": True})
-
-    def test_frontend_message_shape(self):
-        payload = build_frontend_telemetry_message(
-            {
-                "event": "upload.started",
-                "payload": {"file": "a.csv"},
-                "timestamp": "2026-01-01T00:00:00Z",
-            }
-        )
-
-        self.assertEqual(payload["type"], "telemetry")
-        self.assertEqual(payload["source"], "FRONTEND")
-        self.assertEqual(payload["flow"], "FE -> BE")
 
 
 if __name__ == "__main__":

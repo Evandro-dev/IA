@@ -1,18 +1,11 @@
 import ast
 import importlib
-import os
 import pkgutil
-import sys
 import unittest
 from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = BACKEND_ROOT / "app"
-if str(BACKEND_ROOT) not in sys.path:
-    sys.path.insert(0, str(BACKEND_ROOT))
-
-os.environ["OPENAI_API_KEY"] = "test-key-local-only"
-os.environ.setdefault("OPENAI_POLICY_EMBEDDING_BACKEND", "hashing")
 
 
 def iter_backend_modules():
@@ -38,7 +31,13 @@ class ArchitectureIntegrityTests(unittest.TestCase):
         for module_name in iter_backend_modules():
             try:
                 importlib.import_module(module_name)
-            except Exception as exc:  # pragma: no cover - failure report path
+            except (
+                ImportError,
+                AttributeError,
+                ValueError,
+                TypeError,
+                RuntimeError,
+            ) as exc:  # pragma: no cover - failure report path
                 failures.append(f"{module_name}: {type(exc).__name__}: {exc}")
 
         self.assertEqual(failures, [])
@@ -49,7 +48,13 @@ class ArchitectureIntegrityTests(unittest.TestCase):
             module_name = module_name_for_init(init_file)
             try:
                 importlib.import_module(module_name)
-            except Exception as exc:  # pragma: no cover - failure report path
+            except (
+                ImportError,
+                AttributeError,
+                ValueError,
+                TypeError,
+                RuntimeError,
+            ) as exc:  # pragma: no cover - failure report path
                 failures.append(f"{module_name}: {type(exc).__name__}: {exc}")
 
         self.assertEqual(failures, [])
@@ -80,21 +85,15 @@ class ArchitectureIntegrityTests(unittest.TestCase):
 
         self.assertEqual(failures, [])
 
-    def test_package_directories_keep_single_responsibility(self):
-        failures = []
-        for directory in APP_ROOT.rglob("*"):
-            if not directory.is_dir() or "__pycache__" in directory.parts:
-                continue
-            real_files = [
-                path.name
-                for path in directory.glob("*.py")
-                if path.name != "__init__.py"
-            ]
-            if len(real_files) > 1:
-                relative = directory.relative_to(BACKEND_ROOT)
-                failures.append(f"{relative}: {', '.join(sorted(real_files))}")
-
-        self.assertEqual(failures, [])
+    def test_domain_is_independent_of_transport_and_storage(self):
+        for path in (APP_ROOT / "domain").glob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf8"))):
+                if isinstance(node, ast.ImportFrom):
+                    self.assertNotIn(
+                        (node.module or "").split(".")[0],
+                        ["fastapi", "sqlalchemy", "redis", "openai"],
+                    )
+                    self.assertFalse((node.module or "").startswith(("app.api", "app.infra")))
 
     def test_no_duplicate_import_statements(self):
         failures = []
@@ -104,10 +103,7 @@ class ArchitectureIntegrityTests(unittest.TestCase):
             for node in ast.walk(tree):
                 keys = []
                 if isinstance(node, ast.Import):
-                    keys = [
-                        ("import", alias.name, alias.asname or "")
-                        for alias in node.names
-                    ]
+                    keys = [("import", alias.name, alias.asname or "") for alias in node.names]
                 elif isinstance(node, ast.ImportFrom):
                     keys = [
                         (
@@ -124,10 +120,10 @@ class ArchitectureIntegrityTests(unittest.TestCase):
                     if key in seen:
                         relative = path.relative_to(BACKEND_ROOT)
                         failures.append(
-                            f"{relative}:{node.lineno} duplicates line {seen[key]} import {key}"
+                            f"{relative}:{getattr(node, 'lineno', 0)} duplicates line {seen[key]} import {key}"
                         )
                     else:
-                        seen[key] = node.lineno
+                        seen[key] = getattr(node, "lineno", 0)
 
         self.assertEqual(failures, [])
 

@@ -1,3 +1,0 @@
-from .settings import BASE_URL, DEFAULT_HEADERS, TIMEOUT
-
-__all__ = ["BASE_URL", "DEFAULT_HEADERS", "TIMEOUT"]

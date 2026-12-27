@@ -32,6 +32,10 @@ backend/data/policy/*.jsonl
 node_modules/
 dist/
 build/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
 
 ############################
 # Editor / OS
@@ -40,3 +44,21 @@ build/
 .idea/
 .DS_Store
 Thumbs.db
+
+.tools/
+.ruff_cache/
+.pytest_cache/
+.ty/
+*.log
+backend/data/objects/
+.secrets/
+
+# Relatórios locais, auditorias e dumps
+/auditoria-*.txt
+/contexto-musical.txt
+*.dump
+*.tmp
+
+# Cópias privadas desta instalação
+/_backup_orion_*/
+/IA-REVISAO.zip

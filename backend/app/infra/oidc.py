@@ -1,0 +1,126 @@
+"""OpenID Connect adapters. Endpoints and issuers never come from the browser."""
+
+from dataclasses import dataclass, field
+from urllib.parse import urlsplit
+from uuid import UUID
+
+import httpx2
+from authlib.integrations.httpx_client import AsyncOAuth2Client
+from authlib.oidc.core import CodeIDToken
+from joserfc import jwt
+from joserfc.jwk import KeySet
+
+from app.config import Settings
+
+
+@dataclass(frozen=True)
+class Provider:
+    name: str
+    issuer: str
+    client_id: str
+    secret: str = field(repr=False)
+    callback: str
+
+
+def configured(cfg: Settings):
+    result: dict[str, Provider] = {}
+    for name, client, secret in (
+        ("google", cfg.google_client_id, cfg.google_client_secret),
+        ("microsoft", cfg.microsoft_client_id, cfg.microsoft_client_secret),
+    ):
+        if not client or not secret or not secret.get_secret_value().strip():
+            continue
+        issuer = "https://accounts.google.com"
+        if name == "microsoft":
+            try:
+                tenant = UUID(cfg.microsoft_tenant)
+            except ValueError:
+                continue
+            issuer = f"https://login.microsoftonline.com/{tenant}/v2.0"
+        result[name] = Provider(
+            name,
+            issuer,
+            client,
+            secret.get_secret_value(),
+            cfg.public_origin + "/api/v1/auth/oidc/" + name + "/callback",
+        )
+    return result
+
+
+async def metadata(p: Provider):
+    async with httpx2.AsyncClient(timeout=6, trust_env=False) as client:
+        res = await client.get(p.issuer + "/.well-known/openid-configuration")
+        res.raise_for_status()
+        doc = res.json()
+    if doc["issuer"] != p.issuer:
+        raise ValueError("issuer")
+    hosts = (
+        {"accounts.google.com", "oauth2.googleapis.com", "www.googleapis.com"}
+        if p.name == "google"
+        else {"login.microsoftonline.com"}
+    )
+    for key in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
+        url = urlsplit(doc[key])
+        if url.scheme != "https" or url.netloc not in hosts:
+            raise ValueError("discovery")
+    return doc
+
+
+def oauth(p: Provider):
+    return AsyncOAuth2Client(
+        client_id=p.client_id,
+        client_secret=p.secret,
+        scope="openid",
+        redirect_uri=p.callback,
+        token_endpoint_auth_method="client_secret_post",
+        code_challenge_method="S256",
+        timeout=8,
+        trust_env=False,
+    )
+
+
+async def authorization(p: Provider, state: str, verifier: str, nonce: str):
+    doc = await metadata(p)
+    async with oauth(p) as client:
+        return client.create_authorization_url(
+            doc["authorization_endpoint"],
+            state=state,
+            code_verifier=verifier,
+            nonce=nonce,
+            prompt="select_account",
+        )[0]
+
+
+def subject(p: Provider, nonce: str, tokens, keys):
+    data = jwt.decode(tokens["id_token"], KeySet.import_key_set(keys), algorithms=["RS256"])
+    claims = CodeIDToken(
+        data.claims,
+        data.header,
+        params={
+            "client_id": p.client_id,
+            "nonce": nonce,
+            "access_token": tokens.get("access_token"),
+        },
+    )
+    claims.validate()
+    sub = claims["sub"]
+    if claims["iss"] != p.issuer or not isinstance(sub, str) or not 1 <= len(sub) <= 255:
+        raise ValueError("identity")
+    if p.name == "microsoft" and claims.get("tid") != p.issuer.split("/")[3]:
+        raise ValueError("tenant")
+    return sub
+
+
+async def resolve(p: Provider, code: str, verifier: str, nonce: str):
+    doc = await metadata(p)
+    async with oauth(p) as client:
+        tokens = await client.fetch_token(
+            doc["token_endpoint"],
+            code=code,
+            code_verifier=verifier,
+            grant_type="authorization_code",
+        )
+    async with httpx2.AsyncClient(timeout=6, trust_env=False) as http:
+        result = await http.get(doc["jwks_uri"])
+        result.raise_for_status()
+        return subject(p, nonce, tokens, result.json())

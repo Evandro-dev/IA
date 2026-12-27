@@ -1,23 +1,97 @@
-# Backend
+# API, worker e persistência
 
-FastAPI backend. The Python package is still named `app`, so run commands from this
-directory or set `PYTHONPATH=backend` from the repository root.
+Pacote `app` em Python 3.15.3. Execute nesta pasta. Prepare o ambiente com `uv sync --locked`. Os requirements são exportações com hashes para pip e Docker. O arquivo na raiz inclui o de produção. O antigo ambiente virtual da raiz não é usado.
 
-## Run
+## Autenticação e navegação
 
-```powershell
-cd backend
-$env:OPENAI_API_KEY="test-key-local-only"
-..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
-```
+O login legado continua aceitando o campo `username`. O cliente novo usa `identifier` com usuário ou e-mail verificado. Para criar uma conta pelo terminal, confirme a senha duas vezes. Veja o [guia de identidade](../docs/IDENTIDADE.md) para prazos, revisões 0005–0007, fluxo de convites, recuperação, sessões e testes do piloto.
 
-## Tests
+## Configuração independente
 
-From the repository root:
+Crie um banco vazio de propriedade de um papel sem privilégios administrativos e um Redis privado com autenticação. Copie `.env.example` para `.env` nesta pasta e substitua as credenciais localmente. Para produção defina `WORK_MODE=production`, `ORIGINS` como uma lista JSON de origens HTTPS explícitas, e `HOSTS` como uma lista de nomes de host. Use TLS no proxy e impeça acesso direto ao servidor. `IA_SECRETS_DIR` permite carregar campos do Settings a partir de arquivos. O iniciador portátil e o Compose são alternativas de desenvolvimento documentadas [na raiz](../README.md).
 
 ```powershell
-$env:OPENAI_API_KEY="test-key-local-only"
-$env:OPENAI_POLICY_EMBEDDING_BACKEND="hashing"
-$env:OPENAI_POLICY_EMBEDDING_MODEL_PATH=""
-.\.venv\Scripts\python.exe -m unittest discover -s backend\tests
+uv run --locked alembic upgrade head
+uv run --locked python -m app.manage evandro --admin
+uv run --locked uvicorn app.main:app --loop asyncio:SelectorEventLoop --no-access-log --no-proxy-headers
 ```
+
+Use `uv run --locked python -m app.worker` em outro terminal. O loop seletor é necessário no Windows com Psycopg assíncrono. Em Linux o Uvicorn pode usar o loop padrão.
+
+## Comandos de qualidade
+
+```powershell
+uv lock --check
+uv run --locked python -m compileall -q app
+uv run --locked ruff check
+uv run --locked ruff format --check
+uv run --locked ty check app tests
+uv run --locked python -m unittest discover -s tests
+uv run --locked pip-audit --local
+uv run --locked alembic check
+```
+
+Para formatar, use `uv run --locked ruff format`. Para atualizar, edite pyproject, execute `uv lock --upgrade`, valide e regenere os arquivos.
+
+```powershell
+uv export --locked --no-dev --no-emit-project --output-file requirements.txt
+uv export --locked --no-emit-project --output-file requirements-dev.txt
+```
+
+### Integração e navegador
+
+Use um banco exclusivo vazio chamado `ia_test` e um Redis de testes. Não aponte para produção. Esses testes criam contas, mensagens e tarefas sintéticas, consomem tarefas da fila e preservam dados de diagnóstico. Defina as URLs no processo ou em backend/.env. O comando do navegador também requer o build do frontend e Chromium do Playwright. Ele abre 127.0.0.1 na porta 48080 temporariamente. O SDK recebe um transporte HTTP simulado e a aplicação não precisa de chave real.
+
+```powershell
+$env:WORK_MODE="test"
+$env:OPENAI_ENABLED="false"
+$env:IA_INTEGRATION="1"
+uv run --locked alembic upgrade head
+uv run --locked python -m unittest discover -s tests
+uv run --locked python -m tests.browser
+```
+
+### Provedor e políticas
+
+- `OPENAI_ENABLED` requer `OPENAI_API_KEY` no servidor. Projeto e organização opcionais usam `OPENAI_PROJECT` e `OPENAI_ORGANIZATION_ID`. Chamadas reais requerem autorização e saldo.
+- Web, código, imagens e continuação automática têm flags independentes no exemplo. Busca vetorial exige `OPENAI_VECTOR_STORE_IDS` e usuário administrador. O cliente não define modelos, servidores MCP ou instruções privilegiadas.
+- O classificador usa hashing local. Para o modelo opcional, rode `uv sync --locked --extra semantic` e use `uv run --locked --extra semantic` nos comandos de execução. Defina `OPENAI_POLICY_EMBEDDING_BACKEND=sentence_transformers` e `OPENAI_POLICY_EMBEDDING_MODEL_PATH` para a pasta local que contém modules.json. Não há download automático de pesos.
+- Consulte o contrato em [OpenAPI local](http://127.0.0.1:8000/openapi.json). Ele fica desativado em produção. Veja também [operações e segurança](../docs/ARQUITETURA.md).
+
+## Mock e volume local
+
+O Compose da raiz define `WORK_MODE=development`, `AI_PROVIDER=mock`, `OPENAI_ENABLED=false` e `OBJECTS_DIR=/srv/backend/data/objects`. O mock é recusado em produção ou com OpenAI habilitada. Para executar o servidor fora do Compose, escolha explicitamente o ambiente, o provedor e um diretório privado exclusivo se quiser a mesma retenção. `AI_PROVIDER=disabled` desliga os dois provedores. A configuração real exige o provedor `openai`, credencial no backend e liberação explícita de custos e ferramentas. Não inclua credenciais no arquivo de exemplo.
+
+## Reproduzir a validação isolada no Windows
+
+Os comandos seguintes partem da raiz do repositório com dependências instaladas e o frontend compilado. A instância `ia-validation` usa volumes e segredos separados. O serviço de demonstração usa o banco `ia` desse projeto. O executor Python só usa `ia_test`. Execute as baterias Python em sequência para evitar disputa pela fila. A simulação do SDK usa transporte em memória.
+
+```powershell
+py ops/provision.py --test
+$compose = @('compose','--env-file','backend/.env.example','-p','ia-validation','-f','compose.yaml','-f','ops/compose.test.yaml')
+docker @compose up -d --build --wait --wait-timeout 180
+# Execute apenas na primeira inicialização de um volume de validação novo.
+docker @compose exec -T postgres sh -c 'export PGPASSWORD=$(cat /run/secrets/postgres_password) && createdb -U postgres -O ia ia_test'
+py ops/check_migrations.py
+py ops/check_stack.py --sample
+py ops/backup.py --test
+```
+
+Em um terminal temporário na raiz, configure as URLs de loopback para as portas dedicadas, sem gravá-las no repositório. A senha nunca precisa ser impressa.
+
+```powershell
+$env:DATABASE_URL="postgresql+psycopg://ia:$(Get-Content -Raw .tools/validation/ia_password)@127.0.0.1:55484/ia_test"
+$env:REDIS_URL="redis://:$(Get-Content -Raw .tools/validation/redis_password)@127.0.0.1:56484/0"
+$env:WORK_MODE="test"
+$env:IA_INTEGRATION="1"
+$env:OPENAI_ENABLED="false"
+$env:AI_PROVIDER="disabled"
+$env:PYTHONUTF8="1"
+Set-Location backend
+.\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\alembic.exe check
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+.\.venv\Scripts\python.exe -m tests.browser
+```
+
+Ao terminar use `docker @compose stop --timeout 100` no primeiro terminal na raiz. O teste de reinício e amostragem usa a API em 48081 e o ensaio de recuperação cria outro banco isolado. Ambos preservam os dados de diagnóstico. Não use `down -v` nem a instância principal para exercitar exclusões.

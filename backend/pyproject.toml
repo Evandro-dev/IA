@@ -1,0 +1,40 @@
+[project]
+name = "ia-api"
+version = "1.0.0"
+requires-python = ">=3.15,<3.16"
+dependencies = [
+  "anyio==4.16.0",
+  "alembic==1.20.1",
+  "argon2-cffi==25.1.0",
+  "fastapi==0.168.5",
+  "httpx2==2.18.2",
+  "openai==3.76.1",
+  "psycopg[binary]==3.3.11",
+  "pydantic==2.14.4",
+  "pydantic-settings==2.16.4",
+  "python-multipart==0.0.37",
+  "redis==8.2.1",
+  "sqlalchemy[asyncio]==2.1.10",
+  "starlette==1.11.2",
+  "uvicorn==0.58.0",
+  "email-validator==2.4.0",
+  "tzdata==2026.6",
+  "authlib==1.10.0",
+  "joserfc==1.8.0",
+]
+
+[project.optional-dependencies]
+semantic = ["sentence-transformers==6.3.0"]
+
+[dependency-groups]
+dev = ["pip==26.3.1", "ruff==0.17.8", "ty==1.5.0", "pip-audit==2.10.1"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py315"
+
+[tool.ruff.lint]
+extend-select = ["I", "UP", "ASYNC"]
+
+[tool.uv]
+package = false
