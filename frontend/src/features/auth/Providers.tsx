@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import { change, get, explain, identity, type Session } from '@shared/api';
-import { Dialog, primary } from '@shared/Dialog';
+import { primary } from '@shared/Dialog';
+import { AuthDialog } from './AuthDialog';
 import { Password } from './Fields';
 import { useOptions } from './options';
 
@@ -38,18 +39,35 @@ export function SocialLogin({
   providers: string[];
   fail: (s: string) => void;
 }) {
-  return providers
-    .filter((name) => name === 'google' || name === 'microsoft')
-    .map((name) => (
-      <button
-        className="rounded-full border border-control px-4 py-2 text-sm"
-        type="button"
-        key={name}
-        onClick={() => void start(name).catch((e: unknown) => fail(explain(e)))}
-      >
-        Entrar com {labels[name]}
-      </button>
-    ));
+  const names = providers.filter((name) => name === 'google' || name === 'microsoft');
+  const [busy, wait] = useState(false);
+  if (!names.length) return null;
+  return (
+    <>
+      {names.map((name) => (
+        <button
+          className="rounded-full border border-control px-4 py-2 text-sm"
+          type="button"
+          key={name}
+          disabled={busy}
+          onClick={() => {
+            wait(true);
+            void start(name).catch((e: unknown) => {
+              fail(explain(e));
+              wait(false);
+            });
+          }}
+        >
+          Entrar com {labels[name]}
+        </button>
+      ))}
+      <div className="flex items-center gap-3 text-xs text-muted">
+        <span className="h-px flex-1 bg-line" />
+        ou
+        <span className="h-px flex-1 bg-line" />
+      </div>
+    </>
+  );
 }
 type Props = { session: Session; update: (s: Session) => void };
 export function Methods({ session, update }: Props) {
@@ -140,7 +158,7 @@ export function ProviderReturn({
     void go(session ? '/settings/security' : '/login', { replace: true });
   }
   return (
-    <Dialog title="Confirmar acesso" close={close}>
+    <AuthDialog title="Confirmar acesso" close={close}>
       {error ? (
         <p role="alert">{error}</p>
       ) : (
@@ -158,6 +176,6 @@ export function ProviderReturn({
           {session ? 'Confirmar vínculo' : 'Concluir login'}
         </button>
       )}
-    </Dialog>
+    </AuthDialog>
   );
 }

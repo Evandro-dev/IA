@@ -1,8 +1,10 @@
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router';
 import { change, explain } from '@shared/api';
-import { Dialog, field, primary } from '@shared/Dialog';
-import { Password, validatePassword } from './Fields';
+import { AuthDialog } from './AuthDialog';
+import { useCooldown } from './useCooldown';
+import { field, primary } from '@shared/Dialog';
+import { Password, validateLength } from './Fields';
 import { notice } from './contracts';
 
 type Props = { close: () => void; version: string; documents: { terms: string; privacy: string } };
@@ -11,12 +13,7 @@ export function Signup({ close, version, documents }: Props) {
   const [status, done] = useState('');
   const [error, fail] = useState('');
   const [busy, setBusy] = useState(false);
-  const [wait, tick] = useState(0);
-  useEffect(() => {
-    if (!wait) return;
-    const timer = setTimeout(() => tick(wait - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [wait]);
+  const [wait, tick] = useCooldown();
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy || wait) return;
@@ -25,7 +22,7 @@ export function Signup({ close, version, documents }: Props) {
     fail('');
     try {
       const password = data.get('password');
-      if (!status) validatePassword(password ?? undefined, password ?? undefined);
+      if (!status) validateLength(password ?? undefined);
       const result = await change(
         'POST',
         status ? '/auth/verification/resend' : '/auth/registration/start',
@@ -51,16 +48,31 @@ export function Signup({ close, version, documents }: Props) {
     }
   }
   return (
-    <Dialog title={status ? 'Verifique seu e-mail' : 'Criar conta'} close={close}>
-      <form className="mx-auto grid max-w-sm gap-4 text-sm" onSubmit={(e) => void submit(e)}>
+    <AuthDialog
+      title={status ? 'Verifique seu e-mail' : 'Criar conta'}
+      close={() => {
+        if (!busy) close();
+      }}
+    >
+      <form
+        aria-busy={busy}
+        aria-describedby={error ? 'signup-error' : undefined}
+        onSubmit={(e) => void submit(e)}
+      >
         {status ? (
-          <p role="status">{status}</p>
+          <div role="status">
+            <p>{status}</p>
+            <p className="mt-3 text-muted">
+              Confira também a pasta de spam antes de pedir outro link.
+            </p>
+          </div>
         ) : (
           <>
             <label>
               Nome completo
               <input
                 className={field}
+                data-initial-focus="true"
                 autoComplete="name"
                 name="full_name"
                 required
@@ -98,7 +110,7 @@ export function Signup({ close, version, documents }: Props) {
           </>
         )}
         {error && (
-          <p role="alert" className="text-danger">
+          <p role="alert" id="signup-error" className="text-danger">
             {error}
           </p>
         )}
@@ -128,6 +140,6 @@ export function Signup({ close, version, documents }: Props) {
           Voltar para entrar
         </Link>
       </form>
-    </Dialog>
+    </AuthDialog>
   );
 }

@@ -1,6 +1,7 @@
 // Only the isolated validation compose project is addressed by this test.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { capturePilot } from './capture.ts';
 import { chromium, request } from 'playwright';
 import { z } from 'zod';
 const origin = 'http://127.0.0.1:48081';
@@ -11,7 +12,8 @@ const client = await request.newContext({ baseURL: 'http://127.0.0.1:48025' });
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(12000);
+  const capture = await capturePilot(page, email);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.name));
   await page.route('**/*', (r) =>
@@ -63,6 +65,7 @@ try {
         await page.goto(link);
         await button('Confirmar').waitFor();
         if (page.url() !== origin + '/verify') throw Error('Prova retida no histórico');
+        if (purpose === 'signup') await capture('verificacao');
         await button('Confirmar').click();
         return;
       }
@@ -77,7 +80,13 @@ try {
     await page.getByText(/Se o convite corresponder/).waitFor();
     await proof('register');
   } else {
-    await page.goto(origin + '/register');
+    await page.goto(origin + '/login');
+    await button('Continuar').waitFor();
+    await page.getByRole('link', { name: 'Criar conta' }).waitFor();
+    await capture('login');
+    await page.getByRole('link', { name: 'Criar conta' }).click();
+    await button('Criar conta').waitFor();
+    await capture('cadastro');
     await page.getByLabel('E-mail', { exact: true }).fill(email);
   }
   async function fillPassword(value: string) {
@@ -110,6 +119,7 @@ try {
   await page.getByRole('menuitem', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: 'Conta', exact: true }).click();
   await page.getByText(/E-mail verificado/).waitFor();
+  await capture('conta');
   await button('Editar nome de exibição').click();
   await page.getByRole('dialog').getByLabel('Nome de exibição').fill('Piloto');
   await button('Salvar perfil').click();
@@ -124,6 +134,8 @@ try {
     await page.getByText(handle, { exact: true }).waitFor();
   }
   await page.getByRole('link', { name: 'Segurança e login' }).click();
+  await page.getByRole('link', { name: /Sessões ativas/ }).waitFor();
+  await capture('seguranca');
   await page.getByRole('button', { name: /Senha Gerencie/ }).click();
   await page.locator('input[name=current]').fill(password);
   const changed = randomUUID();
@@ -145,6 +157,8 @@ try {
   await page.getByRole('menuitem', { name: 'Sair' }).click();
   await button('Entrar').waitFor();
   await page.goto(origin + '/forgot-password');
+  await button('Enviar instruções').waitFor();
+  await capture('recuperacao');
   await page.getByLabel('E-mail verificado').fill(email);
   await button('Enviar instruções').click();
   await page.getByText(/Se houver uma conta elegível/).waitFor();

@@ -1,29 +1,31 @@
-import { SocialLogin } from '@/features/auth/Providers';
-import { useState, type SubmitEvent } from 'react';
+import { useRef, useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router';
+import { ArrowRight, Pencil } from 'lucide-react';
 import { change, explain, identity, type Session } from '@shared/api';
-import { Dialog, primary, field } from '@shared/Dialog';
+import { primary, field } from '@shared/Dialog';
+import { SocialLogin } from '@/features/auth/Providers';
+import { AuthDialog } from '@/features/auth/AuthDialog';
 import { Password } from '@/features/auth/Fields';
-import { useOptions } from '@/features/auth/options';
+import { useAccessOptions } from '@/features/auth/options';
 
 export function Login({ onLogin, close }: { onLogin: (s: Session) => void; close: () => void }) {
-  const options = useOptions();
+  const { value: options, error: optionsError, reload } = useAccessOptions();
   const [error, setError] = useState('');
   const [identifier, identify] = useState('');
   const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
     if (busy) return;
+    setError('');
     if (!identifier) {
-      const input = form.get('username');
-      const value = typeof input === 'string' ? input.trim() : '';
+      const value = input.current?.value.trim();
       if (!value) {
         setError('Informe o e-mail ou usuário.');
+        input.current?.focus();
         return;
       }
       identify(value);
-      setError('');
       return;
     }
     setBusy(true);
@@ -31,7 +33,7 @@ export function Login({ onLogin, close }: { onLogin: (s: Session) => void; close
       onLogin(
         await change('POST', '/auth/login', '', identity, {
           identifier,
-          password: form.get('password'),
+          password: new FormData(e.currentTarget).get('password'),
         }),
       );
     } catch (err) {
@@ -40,61 +42,85 @@ export function Login({ onLogin, close }: { onLogin: (s: Session) => void; close
       setBusy(false);
     }
   }
+  const mode = options?.registration_mode;
   return (
-    <Dialog title="Entrar" close={close}>
-      <form className="mx-auto grid max-w-sm gap-4 py-4" onSubmit={(e) => void submit(e)}>
+    <AuthDialog
+      title={identifier ? 'Digite sua senha' : 'Entrar'}
+      close={() => {
+        if (!busy) close();
+      }}
+    >
+      <form
+        onSubmit={(e) => void submit(e)}
+        aria-busy={busy}
+        aria-describedby={error ? 'login-error' : undefined}
+      >
         {!identifier && <SocialLogin providers={options?.providers ?? []} fail={setError} />}
-        <label>
+        <label className={identifier ? 'sr-only' : ''}>
           E-mail ou usuário
           <input
+            data-initial-focus="true"
+            ref={input}
             className={field}
             name="username"
             autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
             required
             maxLength={254}
             readOnly={!!identifier}
+            tabIndex={identifier ? -1 : 0}
           />
         </label>
         {identifier && (
           <>
             <button
-              className="justify-self-start text-sm underline"
+              className="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-soft px-4 py-2 text-left"
               type="button"
+              aria-label={'Alterar e-mail ou usuário, ' + identifier}
               disabled={busy}
               onClick={() => {
                 identify('');
                 setError('');
               }}
             >
-              Alterar e-mail ou usuário
+              <span className="min-w-0 wrap-anywhere">{identifier}</span>
+              <Pencil size={15} className="shrink-0" aria-hidden />
             </button>
-            <Password />
+            <Password focus />
           </>
         )}
-        {options?.recovery_enabled && (
-          <Link to="/forgot-password" className="text-sm underline">
-            Esqueci minha senha
-          </Link>
-        )}
         {error && (
-          <p role="alert" className="text-danger">
+          <p role="alert" id="login-error" className="text-danger">
             {error}
           </p>
         )}
-        <button className={primary} type="submit" disabled={busy}>
+        <button className={primary + ' mt-2'} type="submit" disabled={busy}>
           {busy ? 'Entrando…' : identifier ? 'Acessar espaço de trabalho' : 'Continuar'}
+          {!busy && <ArrowRight size={16} aria-hidden />}
         </button>
-        {options?.registration_mode === 'public' && (
-          <Link className="text-center text-sm underline" to="/register">
-            Criar conta
+        {options?.recovery_enabled && (
+          <Link to="/forgot-password" className="text-sm hover:underline">
+            Esqueci minha senha
           </Link>
         )}
-        {options?.registration_mode === 'invite' && (
-          <Link className="text-center text-sm underline" to="/register">
-            Criar conta com convite
-          </Link>
+        {optionsError && (
+          <p role="alert" className="text-sm text-muted">
+            Outras opções de acesso estão indisponíveis.{' '}
+            <button type="button" className="underline" onClick={reload}>
+              Tentar novamente
+            </button>
+          </p>
+        )}
+        {!identifier && (mode === 'public' || mode === 'invite') && (
+          <p className="border-t border-line pt-3 text-center text-muted">
+            Ainda não tem conta?{' '}
+            <Link className="text-ink underline" to="/register">
+              {mode === 'public' ? 'Criar conta' : 'Criar conta com convite'}
+            </Link>
+          </p>
         )}
       </form>
-    </Dialog>
+    </AuthDialog>
   );
 }

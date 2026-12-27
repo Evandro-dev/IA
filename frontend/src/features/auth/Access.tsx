@@ -1,11 +1,13 @@
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { useLocation, Link } from 'react-router';
 import { z } from 'zod';
-import { Dialog, field, primary } from '@shared/Dialog';
+import { AuthDialog } from './AuthDialog';
+import { useCooldown } from './useCooldown';
+import { field, primary } from '@shared/Dialog';
 import { change, explain, identity, type Session } from '@shared/api';
 import { currentProof, clearProof } from './proof';
 import { Password, Names, NewPassword, validatePassword } from './Fields';
-import { useOptions } from './options';
+import { useAccessOptions } from './options';
 
 import { proofResult as result } from './contracts';
 import { Signup } from './Signup';
@@ -41,17 +43,12 @@ export function Access({
   const [status, setStatus] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
-  const [wait, setWait] = useState(0);
+  const [wait, setWait] = useCooldown();
   const [id] = useState(() => crypto.randomUUID());
-  const options = useOptions();
-  useEffect(() => {
-    if (!wait) return;
-    const timer = setTimeout(() => setWait(wait - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [wait]);
+  const { value: options, error: optionsError, reload } = useAccessOptions();
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || wait || disabled) return;
     setBusy(true);
     setError('');
     setStatus('');
@@ -138,10 +135,18 @@ export function Access({
     (step === 'register' && !options?.documents) ||
     ((step === 'email' || step === 'old' || step === 'recovery') && !session);
   return (
-    <Dialog title={titles[step]} close={close}>
+    <AuthDialog
+      title={
+        step === 'help' && options?.registration_mode !== 'invite' ? 'Criar conta' : titles[step]
+      }
+      close={() => {
+        if (!busy) close();
+      }}
+    >
       <form
         key={step}
-        className="mx-auto grid max-w-sm gap-4 py-4 text-sm"
+        aria-busy={busy}
+        aria-describedby={error ? 'access-error' : undefined}
         onSubmit={(e) => void submit(e)}
       >
         {step === 'verify' && (
@@ -154,7 +159,15 @@ export function Access({
         {step === 'signup' && (
           <p>Seu e-mail foi confirmado. Ative a conta para entrar com sua senha.</p>
         )}
-        {step === 'help' && options?.registration_mode !== 'invite' && (
+        {optionsError && (step === 'help' || step === 'register') && (
+          <p role="alert">
+            Opções de cadastro indisponíveis.{' '}
+            <button type="button" className="underline" onClick={reload}>
+              Tentar novamente
+            </button>
+          </p>
+        )}
+        {step === 'help' && !optionsError && options?.registration_mode !== 'invite' && (
           <p>{options ? 'Cadastro fechado nesta instalação.' : 'Carregando acesso…'}</p>
         )}
         {step === 'help' && options?.registration_mode === 'invite' && (
@@ -170,7 +183,15 @@ export function Access({
               : step === 'invite'
                 ? 'E-mail do convite'
                 : 'E-mail verificado'}
-            <input autoComplete="email" className={field} type="email" required name="email" />
+            <input
+              data-initial-focus="true"
+              maxLength={254}
+              autoComplete="email"
+              className={field}
+              type="email"
+              required
+              name="email"
+            />
           </label>
         )}
         {step === 'forgot' && (
@@ -209,20 +230,22 @@ export function Access({
             <p>Entre com a conta original e solicite outra verificação.</p>
           ))}
         {error && (
-          <p role="alert" className="text-danger">
+          <p role="alert" id="access-error" className="text-danger">
             {error}
           </p>
         )}
         {status && <p role="status">{status}</p>}
         {!disabled && (
           <button className={primary} disabled={busy || !!wait}>
-            {wait
-              ? 'Reenviar em ' + wait + ' s'
-              : step === 'register'
-                ? 'Criar conta'
-                : step === 'forgot' || step === 'invite'
-                  ? 'Enviar instruções'
-                  : 'Confirmar'}
+            {busy
+              ? 'Processando…'
+              : wait
+                ? 'Reenviar em ' + wait + ' s'
+                : step === 'register'
+                  ? 'Criar conta'
+                  : step === 'forgot' || step === 'invite'
+                    ? 'Enviar instruções'
+                    : 'Confirmar'}
           </button>
         )}
         <Link
@@ -233,6 +256,6 @@ export function Access({
           {session ? 'Voltar para a conta' : 'Voltar para entrar'}
         </Link>
       </form>
-    </Dialog>
+    </AuthDialog>
   );
 }

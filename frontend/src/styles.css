@@ -1,0 +1,137 @@
+@import 'tailwindcss';
+@custom-variant dark (&:where([data-theme=dark],[data-theme=dark] *));
+@theme inline {
+  --color-orion-night: var(--orion-night);
+  --color-orion-ice: var(--orion-ice);
+  --color-canvas: var(--page);
+  --color-sidebar: var(--sidebar);
+  --color-ink: var(--text);
+  --color-muted: var(--subtle);
+  --color-panel: var(--surface);
+  --color-soft: var(--hover);
+  --color-line: var(--border);
+  --color-control: var(--control);
+  --color-switch: var(--switch);
+  --color-danger: var(--danger);
+  --color-accent: var(--text);
+  --color-inverse: var(--page);
+}
+:root {
+  color-scheme: light;
+  --orion-night: #0c1227;
+  --orion-deep: #182a5b;
+  --orion-blue: #496dd3;
+  --orion-ice: #ceecff;
+  --page: #fff;
+  --sidebar: #f7f7f7;
+  --text: #171717;
+  --subtle: #636360;
+  --surface: #fff;
+  --hover: #eaeaea;
+  --border: #e0e0e0;
+  --control: #777;
+  --switch: #1464d2;
+  --danger: #b91c1c;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #141414;
+  --sidebar: #1c1c1c;
+  --text: #f0f0f0;
+  --subtle: #a3a3a3;
+  --surface: #242424;
+  --hover: #303030;
+  --border: #363636;
+  --control: #858585;
+  --switch: #1977de;
+  --danger: #ef7777;
+}
+@layer base {
+  button:enabled,
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+}
+@layer components {
+  .auth-window {
+    @apply m-auto max-h-[96dvh] w-[min(96vw,31rem)] max-w-[96vw] overflow-hidden rounded-3xl border border-line bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-sm lg:h-[min(94dvh,43rem)] lg:w-[min(94vw,64rem)] lg:open:grid lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)];
+  }
+  .auth-content {
+    @apply relative flex max-h-[95dvh] min-w-0 flex-col overflow-auto overscroll-contain px-5 pt-12 pb-7 wrap-anywhere sm:px-10 sm:pb-10 lg:px-14 lg:pt-9 lg:pb-6;
+    & form {
+      @apply grid min-w-0 gap-3 text-sm lg:gap-y-2;
+    }
+    & input:not([type='checkbox']) {
+      @apply mt-1 min-h-11 min-w-0;
+    }
+    & input[type='checkbox'] {
+      @apply size-4 shrink-0 accent-accent;
+    }
+    & label:has(input[type='checkbox']) {
+      @apply flex min-h-11 items-center gap-2.5;
+    }
+    & button[type='submit'] {
+      @apply min-h-11;
+    }
+    & a,
+    & button,
+    & summary {
+      @apply min-h-11;
+    }
+    & summary {
+      @apply content-center rounded-lg text-muted;
+    }
+    & a {
+      @apply inline-flex items-center justify-center font-medium underline-offset-4;
+    }
+  }
+  .auth-showcase {
+    @apply relative m-2 hidden min-h-0 flex-col overflow-hidden rounded-2xl bg-orion-night p-10 text-white lg:flex;
+    & :focus-visible {
+      outline-color: white;
+    }
+  }
+  @media (height < 36rem) {
+    .auth-showcase {
+      @apply hidden;
+    }
+    .auth-window:open {
+      @apply block h-auto max-w-[min(96vw,31rem)];
+    }
+  }
+  .auth-arrow {
+    @apply grid size-11 place-items-center rounded-full border border-white/30 hover:bg-white/15 motion-safe:transition-colors;
+  }
+  .menu-panel {
+    @apply z-50 max-h-[min(70dvh,26rem)] min-w-52 max-w-[90vw] overflow-auto rounded-xl border border-line bg-panel p-1.5 text-sm text-ink shadow-lg motion-safe:transition-opacity motion-safe:duration-[120ms];
+  }
+  .menu-item {
+    @apply flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 outline-none select-none data-highlighted:bg-soft md:min-h-9;
+  }
+  .nav-item {
+    @apply flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm hover:bg-soft aria-[current=page]:bg-soft md:min-h-9;
+  }
+
+  .settings-action {
+    @apply block w-full text-left hover:bg-soft motion-safe:transition-colors;
+  }
+  .settings-select {
+    @apply min-h-10 max-w-full cursor-pointer rounded-full border border-line bg-panel px-3 text-sm hover:bg-soft disabled:cursor-wait disabled:opacity-60;
+  }
+  .storage-meter {
+    @apply block h-2 w-full appearance-none overflow-hidden rounded-full bg-soft;
+    &::-webkit-progress-bar {
+      @apply bg-soft;
+    }
+    &::-webkit-progress-value {
+      @apply rounded-full bg-ink;
+    }
+    &::-moz-progress-bar {
+      @apply rounded-full bg-ink;
+    }
+  }
+}
