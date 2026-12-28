@@ -2,6 +2,7 @@ import ast
 import importlib
 import pkgutil
 import unittest
+from importlib.util import resolve_name
 from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +24,19 @@ def iter_python_files():
 def module_name_for_init(init_file: Path) -> str:
     package_path = init_file.parent.relative_to(BACKEND_ROOT)
     return ".".join(package_path.parts)
+
+
+def imported_modules(path: Path):
+    package = ".".join(path.parent.relative_to(BACKEND_ROOT).parts)
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf8"))):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                yield alias.name
+        elif isinstance(node, ast.ImportFrom):
+            source = resolve_name("." * node.level + (node.module or ""), package)
+            yield source
+            for alias in node.names:
+                yield source + "." + alias.name
 
 
 class ArchitectureIntegrityTests(unittest.TestCase):
@@ -86,14 +100,25 @@ class ArchitectureIntegrityTests(unittest.TestCase):
         self.assertEqual(failures, [])
 
     def test_domain_is_independent_of_transport_and_storage(self):
-        for path in (APP_ROOT / "domain").glob("*.py"):
-            for node in ast.walk(ast.parse(path.read_text(encoding="utf8"))):
-                if isinstance(node, ast.ImportFrom):
-                    self.assertNotIn(
-                        (node.module or "").split(".")[0],
-                        ["fastapi", "sqlalchemy", "redis", "openai"],
-                    )
-                    self.assertFalse((node.module or "").startswith(("app.api", "app.infra")))
+        for path in (APP_ROOT / "domain").rglob("*.py"):
+            for name in imported_modules(path):
+                self.assertNotIn(
+                    name.split(".")[0], {"fastapi", "sqlalchemy", "redis", "openai"}, path
+                )
+                self.assertFalse(
+                    name.startswith(
+                        (
+                            "app.api",
+                            "app.infra",
+                            "app.db",
+                            "app.services",
+                            "app.core",
+                            "app.entrypoints",
+                            "app.schemas",
+                        )
+                    ),
+                    (path, name),
+                )
 
     def test_no_duplicate_import_statements(self):
         failures = []

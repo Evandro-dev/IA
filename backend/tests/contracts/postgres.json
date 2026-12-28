@@ -1,0 +1,153 @@
+{
+  "account_deletions": {
+    "ddl": "CREATE TABLE account_deletions (\n\taccount_id UUID NOT NULL, \n\tdue_at TIMESTAMP WITH TIME ZONE NOT NULL, \n\tnext_attempt TIMESTAMP WITH TIME ZONE NOT NULL, \n\tstate VARCHAR NOT NULL, \n\tcompleted_at TIMESTAMP WITH TIME ZONE, \n\tPRIMARY KEY (account_id), \n\tCONSTRAINT ck_deletion_state CHECK (state IN ('pending','purging','complete'))\n)",
+    "indexes": [
+      "CREATE INDEX ix_account_deletions_next_attempt ON account_deletions (next_attempt)"
+    ]
+  },
+  "account_emails": {
+    "ddl": "CREATE TABLE account_emails (\n\taccount_id UUID NOT NULL, \n\taddress VARCHAR NOT NULL, \n\tcomparison_key VARCHAR NOT NULL, \n\tverified_at TIMESTAMP WITH TIME ZONE NOT NULL, \n\tPRIMARY KEY (account_id), \n\tFOREIGN KEY(account_id) REFERENCES accounts (id) ON DELETE RESTRICT, \n\tUNIQUE (comparison_key)\n)",
+    "indexes": []
+  },
+  "account_profiles": {
+    "ddl": "CREATE TABLE account_profiles (\n\taccount_id UUID NOT NULL, \n\tfull_name VARCHAR NOT NULL, \n\tdisplay_name VARCHAR, \n\tlocale VARCHAR DEFAULT 'pt-BR' NOT NULL, \n\ttime_zone VARCHAR DEFAULT 'UTC' NOT NULL, \n\tversion INTEGER DEFAULT '1' NOT NULL, \n\tupdated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (account_id), \n\tFOREIGN KEY(account_id) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": []
+  },
+  "accounts": {
+    "ddl": "CREATE TABLE accounts (\n\tstatus VARCHAR DEFAULT 'active' NOT NULL, \n\tsecurity_version INTEGER DEFAULT '1' NOT NULL, \n\tpreferences_version INTEGER DEFAULT '1' NOT NULL, \n\tpassword_policy VARCHAR DEFAULT 'legacy' NOT NULL, \n\tusername_changed_at TIMESTAMP WITH TIME ZONE, \n\tpassword_changed_at TIMESTAMP WITH TIME ZONE, \n\tusername VARCHAR NOT NULL, \n\tpassword_hash VARCHAR, \n\tadmin BOOLEAN NOT NULL, \n\tpreferences JSONB NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tCHECK (status IN ('active','disabled')), \n\tCHECK (password_policy IN ('legacy','nfc')), \n\tUNIQUE (username)\n)",
+    "indexes": [
+      "CREATE UNIQUE INDEX uq_accounts_username_lower ON accounts (lower(username))"
+    ]
+  },
+  "audit": {
+    "ddl": "CREATE TABLE audit (\n\ttarget UUID NOT NULL, \n\tevent VARCHAR NOT NULL, \n\towner UUID NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(owner) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": [
+      "CREATE INDEX ix_audit_owner ON audit (owner)",
+      "CREATE INDEX ix_audit_target ON audit (target)"
+    ]
+  },
+  "conversations": {
+    "ddl": "CREATE TABLE conversations (\n\tproject_id UUID, \n\ttitle VARCHAR NOT NULL, \n\tremoved_at TIMESTAMP WITH TIME ZONE, \n\tpinned_at TIMESTAMP WITH TIME ZONE, \n\tarchived_at TIMESTAMP WITH TIME ZONE, \n\tprevious VARCHAR, \n\tthread VARCHAR, \n\tcontainer VARCHAR, \n\tupdated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\towner UUID NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, \n\tFOREIGN KEY(owner) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": [
+      "CREATE INDEX ix_conversations_owner ON conversations (owner)",
+      "CREATE INDEX ix_conversations_portuguese ON conversations USING gin (to_tsvector('portuguese'::regconfig, title))",
+      "CREATE INDEX ix_conversations_project_id ON conversations (project_id)",
+      "CREATE INDEX ix_conversations_removed_at ON conversations (removed_at)",
+      "CREATE INDEX ix_conversations_simple ON conversations USING gin (to_tsvector('simple'::regconfig, title))",
+      "CREATE INDEX ix_conversations_updated_at ON conversations (updated_at)",
+      "CREATE INDEX ix_project_recent ON conversations (owner, project_id, updated_at DESC, id DESC)",
+      "CREATE INDEX ix_recent ON conversations (owner, archived_at, updated_at DESC, id DESC)"
+    ]
+  },
+  "external_identities": {
+    "ddl": "CREATE TABLE external_identities (\n\taccount_id UUID NOT NULL, \n\tprovider VARCHAR NOT NULL, \n\tissuer VARCHAR NOT NULL, \n\tsubject VARCHAR NOT NULL, \n\tlast_used_at TIMESTAMP WITH TIME ZONE, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (issuer, subject), \n\tUNIQUE (account_id, provider), \n\tFOREIGN KEY(account_id) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": [
+      "CREATE INDEX ix_external_identities_account_id ON external_identities (account_id)"
+    ]
+  },
+  "identity_challenges": {
+    "ddl": "CREATE TABLE identity_challenges (\n\taccount_id UUID, \n\tpurpose VARCHAR NOT NULL, \n\tdestination VARCHAR NOT NULL, \n\taddress VARCHAR NOT NULL, \n\ttoken_digest VARCHAR NOT NULL, \n\tsecurity_version INTEGER, \n\tparent_id UUID, \n\tcsrf_digest VARCHAR, \n\texpires_at TIMESTAMP WITH TIME ZONE NOT NULL, \n\tconsumed_at TIMESTAMP WITH TIME ZONE, \n\trevoked_at TIMESTAMP WITH TIME ZONE, \n\tcompletion_key UUID, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(account_id) REFERENCES accounts (id) ON DELETE RESTRICT, \n\tUNIQUE (token_digest)\n)",
+    "indexes": [
+      "CREATE INDEX ix_challenge_destination ON identity_challenges (destination, purpose)",
+      "CREATE INDEX ix_identity_challenges_account_id ON identity_challenges (account_id)",
+      "CREATE INDEX ix_identity_challenges_expires_at ON identity_challenges (expires_at)"
+    ]
+  },
+  "legal_acceptances": {
+    "ddl": "CREATE TABLE legal_acceptances (\n\taccount_id UUID NOT NULL, \n\tkind VARCHAR NOT NULL, \n\tversion VARCHAR NOT NULL, \n\tdocument_digest VARCHAR NOT NULL, \n\taction VARCHAR NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (account_id, kind, version, action), \n\tFOREIGN KEY(account_id) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": []
+  },
+  "mail_attempts": {
+    "ddl": "CREATE TABLE mail_attempts (\n\toutbox_id UUID NOT NULL, \n\tprovider VARCHAR NOT NULL, \n\tstate VARCHAR NOT NULL, \n\tordinal INTEGER NOT NULL, \n\tlatency_ms INTEGER, \n\terror VARCHAR, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (outbox_id, ordinal), \n\tFOREIGN KEY(outbox_id) REFERENCES mail_outbox (id) ON DELETE CASCADE\n)",
+    "indexes": [
+      "CREATE INDEX ix_mail_attempts_outbox_id ON mail_attempts (outbox_id)"
+    ]
+  },
+  "mail_events": {
+    "ddl": "CREATE TABLE mail_events (\n\toutbox_id UUID NOT NULL, \n\tprovider VARCHAR NOT NULL, \n\tstate VARCHAR NOT NULL, \n\tevent_id VARCHAR NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (provider, event_id), \n\tFOREIGN KEY(outbox_id) REFERENCES mail_outbox (id) ON DELETE CASCADE\n)",
+    "indexes": [
+      "CREATE INDEX ix_mail_events_outbox_id ON mail_events (outbox_id)"
+    ]
+  },
+  "mail_outbox": {
+    "ddl": "CREATE TABLE mail_outbox (\n\tprovider VARCHAR, \n\texternal_id VARCHAR, \n\ttemplate_version VARCHAR DEFAULT '1' NOT NULL, \n\tavailable_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\taccount_id UUID, \n\taddress VARCHAR NOT NULL, \n\tpurpose VARCHAR NOT NULL, \n\tparent_id UUID, \n\tsecurity_version INTEGER, \n\tstate VARCHAR DEFAULT 'queued' NOT NULL, \n\tattempts INTEGER DEFAULT '0' NOT NULL, \n\texpires_at TIMESTAMP WITH TIME ZONE NOT NULL, \n\tclaimed_at TIMESTAMP WITH TIME ZONE, \n\tfailure VARCHAR, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tCONSTRAINT uq_mail_provider_id UNIQUE (provider, external_id), \n\tFOREIGN KEY(account_id) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": [
+      "CREATE INDEX ix_mail_outbox_account_id ON mail_outbox (account_id)",
+      "CREATE INDEX ix_mail_outbox_state ON mail_outbox (state)"
+    ]
+  },
+  "memory_items": {
+    "ddl": "CREATE TABLE memory_items (\n\tproject_id UUID, \n\tversion INTEGER DEFAULT '1' NOT NULL, \n\tupdated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\torigin VARCHAR DEFAULT 'manual' NOT NULL, \n\tconversation_id UUID, \n\tkey VARCHAR NOT NULL, \n\ttext VARCHAR NOT NULL, \n\towner UUID NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (conversation_id, key), \n\tCONSTRAINT memory_single_scope CHECK (conversation_id IS NULL OR project_id IS NULL), \n\tFOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE CASCADE, \n\tFOREIGN KEY(conversation_id) REFERENCES conversations (id) ON DELETE CASCADE, \n\tFOREIGN KEY(owner) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": [
+      "CREATE INDEX ix_memory_items_owner ON memory_items (owner)",
+      "CREATE INDEX ix_memory_items_portuguese ON memory_items USING gin (to_tsvector('portuguese'::regconfig, text))",
+      "CREATE INDEX ix_memory_items_simple ON memory_items USING gin (to_tsvector('simple'::regconfig, text))",
+      "CREATE UNIQUE INDEX uq_memory_global ON memory_items (owner, key) WHERE project_id IS NULL AND conversation_id IS NULL",
+      "CREATE UNIQUE INDEX uq_memory_project ON memory_items (project_id, key) WHERE project_id IS NOT NULL"
+    ]
+  },
+  "messages": {
+    "ddl": "CREATE TABLE messages (\n\tconversation_id UUID NOT NULL, \n\trun_id UUID, \n\trole VARCHAR NOT NULL, \n\ttext VARCHAR NOT NULL, \n\tdetails JSONB NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tCHECK (role IN ('user','assistant')), \n\tFOREIGN KEY(conversation_id) REFERENCES conversations (id) ON DELETE CASCADE, \n\tFOREIGN KEY(run_id) REFERENCES runs (id) ON DELETE SET NULL\n)",
+    "indexes": [
+      "CREATE INDEX ix_history ON messages (conversation_id, created_at, id)",
+      "CREATE INDEX ix_messages_portuguese ON messages USING gin (to_tsvector('portuguese'::regconfig, text))",
+      "CREATE INDEX ix_messages_run_id ON messages (run_id)",
+      "CREATE INDEX ix_messages_simple ON messages USING gin (to_tsvector('simple'::regconfig, text))"
+    ]
+  },
+  "pending_signups": {
+    "ddl": "CREATE TABLE pending_signups (\n\texpires_at TIMESTAMP WITH TIME ZONE NOT NULL, \n\taddress VARCHAR NOT NULL, \n\tfull_name VARCHAR NOT NULL, \n\tprovider VARCHAR, \n\tissuer VARCHAR, \n\tsubject VARCHAR, \n\tpassword_hash VARCHAR, \n\tbrowser_digest VARCHAR NOT NULL, \n\tversion VARCHAR NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tCONSTRAINT ck_signup_method CHECK ((password_hash IS NOT NULL AND provider IS NULL AND issuer IS NULL AND subject IS NULL) OR (password_hash IS NULL AND provider IS NOT NULL AND issuer IS NOT NULL AND subject IS NOT NULL)), \n\tUNIQUE (browser_digest)\n)",
+    "indexes": [
+      "CREATE INDEX ix_pending_signups_expires_at ON pending_signups (expires_at)"
+    ]
+  },
+  "projects": {
+    "ddl": "CREATE TABLE projects (\n\ttitle VARCHAR NOT NULL, \n\towner UUID NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(owner) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": [
+      "CREATE INDEX ix_projects_owner ON projects (owner)"
+    ]
+  },
+  "recovery_emails": {
+    "ddl": "CREATE TABLE recovery_emails (\n\taccount_id UUID NOT NULL, \n\taddress VARCHAR NOT NULL, \n\tverified_at TIMESTAMP WITH TIME ZONE NOT NULL, \n\tPRIMARY KEY (account_id), \n\tFOREIGN KEY(account_id) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": []
+  },
+  "resources": {
+    "ddl": "CREATE TABLE resources (\n\tconversation_id UUID, \n\tdigest VARCHAR, \n\tproject_id UUID, \n\tsaved BOOLEAN DEFAULT 'false' NOT NULL, \n\tremote_expires_at TIMESTAMP WITH TIME ZONE, \n\tkind VARCHAR NOT NULL, \n\tremote VARCHAR NOT NULL, \n\tparent VARCHAR, \n\tname VARCHAR NOT NULL, \n\tmime VARCHAR NOT NULL, \n\tsize INTEGER NOT NULL, \n\texpires_at TIMESTAMP WITH TIME ZONE, \n\tdeleting BOOLEAN NOT NULL, \n\towner UUID NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (owner, remote, kind), \n\tCHECK (size >= 0), \n\tFOREIGN KEY(conversation_id) REFERENCES conversations (id) ON DELETE RESTRICT, \n\tFOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, \n\tFOREIGN KEY(owner) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": [
+      "CREATE INDEX ix_resources_conversation_id ON resources (conversation_id)",
+      "CREATE INDEX ix_resources_digest ON resources (digest)",
+      "CREATE INDEX ix_resources_expires_at ON resources (expires_at)",
+      "CREATE INDEX ix_resources_owner ON resources (owner)",
+      "CREATE INDEX ix_resources_project_id ON resources (project_id)"
+    ]
+  },
+  "runs": {
+    "ddl": "CREATE TABLE runs (\n\tprovider VARCHAR DEFAULT 'openai' NOT NULL, \n\trequest_id UUID NOT NULL, \n\tconversation_id UUID, \n\tmodel VARCHAR NOT NULL, \n\tstatus VARCHAR NOT NULL, \n\tinput_tokens INTEGER NOT NULL, \n\toutput_tokens INTEGER NOT NULL, \n\tcached_tokens INTEGER NOT NULL, \n\testimated_microusd INTEGER, \n\tfinished_at TIMESTAMP WITH TIME ZONE, \n\towner UUID NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (owner, request_id), \n\tCHECK (input_tokens>=0 AND output_tokens>=0 AND cached_tokens>=0), \n\tFOREIGN KEY(conversation_id) REFERENCES conversations (id) ON DELETE SET NULL, \n\tFOREIGN KEY(owner) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": [
+      "CREATE INDEX ix_runs_conversation_id ON runs (conversation_id)",
+      "CREATE INDEX ix_runs_owner ON runs (owner)",
+      "CREATE INDEX ix_runs_status ON runs (status, created_at)",
+      "CREATE UNIQUE INDEX uq_running_conversation ON runs (conversation_id) WHERE status = 'running'"
+    ]
+  },
+  "sessions": {
+    "ddl": "CREATE TABLE sessions (\n\tsecurity_version INTEGER DEFAULT '1' NOT NULL, \n\tlast_seen_at TIMESTAMP WITH TIME ZONE, \n\tauthenticated_at TIMESTAMP WITH TIME ZONE, \n\treauth_until TIMESTAMP WITH TIME ZONE, \n\treauth_purpose VARCHAR, \n\tclient_label VARCHAR, \n\tmethod VARCHAR DEFAULT 'password' NOT NULL, \n\tdigest VARCHAR NOT NULL, \n\tcsrf VARCHAR NOT NULL, \n\texpires_at TIMESTAMP WITH TIME ZONE NOT NULL, \n\tcalls INTEGER NOT NULL, \n\towner UUID NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (digest), \n\tFOREIGN KEY(owner) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": [
+      "CREATE INDEX ix_session_owner_expiry ON sessions (owner, expires_at)",
+      "CREATE INDEX ix_sessions_expires_at ON sessions (expires_at)",
+      "CREATE INDEX ix_sessions_owner ON sessions (owner)"
+    ]
+  },
+  "summaries": {
+    "ddl": "CREATE TABLE summaries (\n\tconversation_id UUID NOT NULL, \n\tfirst_id UUID NOT NULL, \n\tlast_id UUID NOT NULL, \n\tlast_at TIMESTAMP WITH TIME ZONE NOT NULL, \n\tversion INTEGER NOT NULL, \n\ttext VARCHAR NOT NULL, \n\tupdated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (conversation_id), \n\tFOREIGN KEY(conversation_id) REFERENCES conversations (id) ON DELETE CASCADE\n)",
+    "indexes": []
+  },
+  "tasks": {
+    "ddl": "CREATE TABLE tasks (\n\tproject_id UUID, \n\tkind VARCHAR NOT NULL, \n\tstate VARCHAR NOT NULL, \n\tpayload JSONB NOT NULL, \n\tresult JSONB, \n\tattempts INTEGER NOT NULL, \n\tavailable_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tfailure VARCHAR, \n\tlease UUID, \n\towner UUID NOT NULL, \n\tid UUID NOT NULL, \n\tcreated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, \n\tPRIMARY KEY (id), \n\tCHECK (state IN ('pending','queued','running','cancelled','failed','done')), \n\tFOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, \n\tFOREIGN KEY(owner) REFERENCES accounts (id) ON DELETE RESTRICT\n)",
+    "indexes": [
+      "CREATE INDEX ix_task_queue ON tasks (state, available_at)",
+      "CREATE INDEX ix_tasks_owner ON tasks (owner)",
+      "CREATE INDEX ix_tasks_project_id ON tasks (project_id)"
+    ]
+  }
+}
