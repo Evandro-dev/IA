@@ -15,7 +15,7 @@ def normalize_attachment_hint(data: Any) -> dict[str, Any] | None:
     extension = str(data.get("extension") or "").strip().lower()
     try:
         size_bytes = int(data.get("bytes")) if data.get("bytes") is not None else 0
-    except (ValueError, TypeError, OverflowError):
+    except ValueError, TypeError, OverflowError:
         size_bytes = 0
 
     if not (file_id or filename):

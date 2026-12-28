@@ -149,6 +149,6 @@ async def erase_next(rt: Runtime):
         entry.next_attempt = datetime.now(UTC) + timedelta(minutes=5)
     try:
         return await advance(rt, owner)
-    except (Fault, OSError, TimeoutError, OpenAIError, ValueError):
+    except Fault, OSError, TimeoutError, OpenAIError, ValueError:
         # Retry after the lease. Never claim completion with outstanding provider work.
         return False

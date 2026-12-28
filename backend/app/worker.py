@@ -135,9 +135,9 @@ async def process(rt: Runtime, job: Task):
         failure = (
             "transient" if exc.status_code >= 500 or exc.status_code == 429 else "provider_refused"
         )
-    except (OpenAIError, TimeoutError, OSError):
+    except OpenAIError, TimeoutError, OSError:
         failure = "transient"
-    except (ValueError, KeyError, RuntimeError):
+    except ValueError, KeyError, RuntimeError:
         # Keep job content and provider exceptions out of logs.
         result = None
     async with rt.db.begin() as db:
@@ -181,7 +181,7 @@ async def serve():
             while not stop.is_set():
                 try:
                     await rt.redis.set("ia:v1:worker", "up", ex=150)
-                except (RedisError, OSError):
+                except RedisError, OSError:
                     logging.getLogger(__name__).warning('{"worker":"redis_unavailable"}')
                 try:
                     await asyncio.wait_for(stop.wait(), timeout=25)
@@ -207,7 +207,7 @@ async def serve():
                         failures = 0
                         continue
                     failures = 0
-                except (SQLAlchemyError, OSError, RedisError, TimeoutError, Fault):
+                except SQLAlchemyError, OSError, RedisError, TimeoutError, Fault:
                     failures = min(5, failures + 1)
                     logging.getLogger(__name__).warning('{"worker":"task_or_storage_unavailable"}')
                 try:

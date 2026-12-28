@@ -65,7 +65,7 @@ def annotation_context_snippet(
     try:
         start = int(start_index)
         end = int(end_index)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         start = -1
         end = -1
 
