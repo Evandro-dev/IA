@@ -63,6 +63,7 @@ export function Login({ onLogin, close }: { onLogin: (s: Session) => void; close
         {!identifier && (
           <SocialLogin
             setup={options?.provider_setup}
+            consent={options}
             providers={options?.providers ?? []}
             fail={setError}
           />

@@ -27,9 +27,14 @@ export function useSession() {
       controller?.abort();
       const c = new AbortController();
       controller = c;
-      void get('/auth/session', identity, c.signal, event === true)
+      void get('/auth/session?optional=true', identity.nullable(), c.signal, event === true)
         .then((s) => {
           if (c.signal.aborted) return;
+          if (!s) {
+            if (session) location.replace('/login');
+            else setState('ready');
+            return;
+          }
           if (session && session.id !== s.id) {
             location.replace('/');
             return;
@@ -57,6 +62,10 @@ export function useSession() {
     };
     sync.onmessage = check;
     if (!session || revision) check();
+    const resume = () => {
+      if (session && document.visibilityState === 'visible') check();
+    };
+    document.addEventListener('visibilitychange', resume);
     window.addEventListener('ia-session-check', check);
     let last = Date.now();
     const activity = () => {
@@ -70,6 +79,7 @@ export function useSession() {
     const timer = session ? window.setInterval(check, 60000) : undefined;
     return () => {
       sync.close();
+      document.removeEventListener('visibilitychange', resume);
       controller?.abort();
       clearInterval(timer);
       window.removeEventListener('ia-session-check', check);

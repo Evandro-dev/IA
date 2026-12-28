@@ -12,11 +12,10 @@ from sqlalchemy import select
 
 from app.api.identities import BIND, state_key
 from app.infra.github import GithubOAuth
-from app.infra.identity_models import Challenge, ExternalIdentity, Outbox
+from app.infra.identity_models import ExternalIdentity
 from app.infra.models import Email
 from app.infra.oidc import Provider
 from app.services.identity.registration import VERSION
-from app.services.mail_delivery import send_next
 from tests.test_platform import PlatformFixture
 
 
@@ -86,16 +85,11 @@ class SocialTests(PlatformFixture):
         )
         self.rt = replace(self.rt, github=self.sim)
         self.app.state.runtime = self.rt
-        self.body = {
-            "full_name": "Teste Social",
-            "email": self.email,
-            "version": VERSION,
-            "accept_terms": True,
-            "read_privacy": True,
-        }
 
     async def start(self, action):
-        r = await self.client.post("auth/oauth/github/start", json={"action": action})
+        r = await self.client.post(
+            "auth/oauth/github/start", json={"action": action, "accepted_version": VERSION}
+        )
         self.assertEqual(r.status_code, 200)
         params = parse_qs(urlsplit(r.json()["url"]).query)
         self.assertNotIn("client_secret", params)
@@ -110,74 +104,33 @@ class SocialTests(PlatformFixture):
         self.assertEqual(res.status_code, 303)
         self.assertIn(
             {
-                "register": "provider-first-access",
+                "register": "provider-login",
+                "verify_username": "provider-username",
+                "verify_sessions": "provider-sessions",
                 "login": "provider-login",
                 "verify_deletion": "deletion-confirm",
                 "cancel_deletion": "cancel-confirm",
             }.get(action, "provider-confirm"),
             res.headers["location"],
         )
-        if action == "register":
-            csrf = res.headers["location"].split(":")[-1]
-            self.client.headers["X-CSRF-Token"] = csrf
-            profile = await self.client.post("auth/social/first-access", json={})
-            self.assertEqual(profile.status_code, 200)
         self.assertIn("provider-error", (await self.client.get(path)).headers["location"])
 
-    async def drain(self):
-        for _ in range(50):
-            if not await send_next(self.rt):
-                break
+    async def access(self):
+        return await self.client.post("auth/oidc/complete", json={"mode": "access"})
 
     async def test_separate_identity(self):
         await self.authorize("register")
-        res = await self.client.post("auth/social/registration", json=self.body)
-        self.assertEqual(res.status_code, 202)
-        await self.drain()
-        result = await self.client.post(
-            "auth/challenges/exchange",
-            json={"purpose": "signup", "token": self.mail[(self.email, "signup")]},
-        )
-        self.client.headers["X-CSRF-Token"] = result.json()["csrf"]
-        self.assertEqual(
-            (
-                await self.client.post(
-                    "auth/registration/complete", json={"request_id": str(uuid4())}
-                )
-            ).status_code,
-            201,
-        )
-        async with self.rt.db() as db:
-            owner = await db.scalar(select(Email.account_id).where(Email.address == self.email))
-            self.assertIsNotNone(owner)
-            for table in (Challenge, Outbox):
-                self.assertEqual(
-                    await db.scalar(
-                        select(table.account_id).where(
-                            table.address == self.email, table.purpose == "signup"
-                        )
-                    ),
-                    owner,
-                )
-        self.assertEqual(
-            (
-                await self.client.post(
-                    "auth/login", json={"identifier": self.email, "password": self.password}
-                )
-            ).status_code,
-            401,
-        )
-        self.assertEqual(
-            (
-                await self.client.post("auth/password/forgot", json={"email": self.email})
-            ).status_code,
-            202,
-        )
-        await self.drain()
-        self.assertNotIn((self.email, "reset"), self.mail)
+        res = await self.access()
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["display_name"], "Teste Social")
+        self.assertFalse(res.json()["has_password"])
+        self.client.headers["X-CSRF-Token"] = res.json()["csrf"]
+        self.assertIsNone((await self.client.get("me")).json()["email"])
+        await self.client.delete("auth/session")
         self.public_email = "unverified@example.org"
         await self.authorize("login")
-        login = await self.client.post("auth/oidc/complete", json={})
+        login = await self.access()
+        self.assertEqual(login.json()["id"], res.json()["id"])
         self.assertEqual(login.status_code, 200)
         self.client.headers["X-CSRF-Token"] = login.json()["csrf"]
         self.assertEqual(login.json()["method"], "github")
@@ -205,17 +158,21 @@ class SocialTests(PlatformFixture):
             (await self.client.post("auth/social/cancel-deletion", json={})).status_code, 403
         )
         await self.authorize("login")
-        self.assertEqual((await self.client.post("auth/oidc/complete", json={})).status_code, 200)
+        self.assertEqual((await self.access()).status_code, 200)
 
-    async def test_verified_provider_creates_account_and_session_without_second_email_challenge(self):
+    async def test_verified_provider_creates_account_and_session_without_second_email_challenge(
+        self,
+    ):
         self.public_email = "public-profile-present"
         await self.authorize("register")
-        result = await self.client.post("auth/social/registration", json=self.body)
+        result = await self.access()
         self.assertEqual(result.status_code, 200, result.text)
-        self.assertEqual(result.json()["session"]["method"], "github")
-        self.assertFalse(result.json()["session"]["has_password"])
+        self.assertEqual(result.json()["method"], "github")
+        self.assertFalse(result.json()["has_password"])
         async with self.rt.db() as db:
-            owner = await db.scalar(select(Email.account_id).where(Email.comparison_key == self.email))
+            owner = await db.scalar(
+                select(Email.account_id).where(Email.comparison_key == self.email)
+            )
             self.assertIsNotNone(owner)
             ext = await db.scalar(
                 select(ExternalIdentity).where(
@@ -240,13 +197,7 @@ class SocialTests(PlatformFixture):
                 )
             )
         await self.authorize("login")
-        first = await self.client.post("auth/oidc/complete", json={})
-        self.assertEqual(first.status_code, 200)
-        self.client.headers["X-CSRF-Token"] = first.json()["csrf"]
-        self.assertEqual(
-            (await self.client.post("auth/social/first-access", json={})).status_code, 200
-        )
-        result = await self.client.post("auth/social/registration", json=self.body)
+        result = await self.access()
         self.assertEqual(result.status_code, 409)
         async with self.rt.db() as db:
             self.assertIsNone(
@@ -255,28 +206,43 @@ class SocialTests(PlatformFixture):
                 )
             )
 
-    async def test_no_merge(self):
-        async with self.rt.db.begin() as db:
-            db.add(
-                Email(
-                    account_id=self.account.id,
-                    address=self.email,
-                    comparison_key=self.email,
-                    verified_at=datetime.now(UTC),
-                )
-            )
-        await self.authorize("register")
-        self.assertEqual(
-            (await self.client.post("auth/social/registration", json=self.body)).status_code, 202
-        )
-        await self.drain()
-        self.assertNotIn((self.email, "signup"), self.mail)
-        async with self.rt.db() as db:
-            self.assertIsNone(
-                await db.scalar(
-                    select(ExternalIdentity).where(ExternalIdentity.account_id == self.account.id)
-                )
-            )
+    async def test_session_owner_and_purpose(self):
+        await self.authorize("login")
+        r = await self.access()
+        self.client.headers["X-CSRF-Token"] = r.json()["csrf"]
+        self.assertEqual((await self.access()).status_code, 403)
+        await self.authorize("verify_username")
+        refused = await self.access()
+        self.assertEqual(refused.status_code, 403)
+        await self.authorize("verify_username")
+        result = await self.client.post("auth/oidc/complete", json={"mode": "verify_username"})
+        self.assertEqual(result.status_code, 200)
+        self.client.headers["X-CSRF-Token"] = result.json()["csrf"]
+        self.assertEqual((await self.client.delete("me/sessions")).status_code, 403)
+        change = {"username": "me." + self.name[:10], "confirm": True}
+        self.assertEqual((await self.client.patch("me/username", json=change)).status_code, 200)
+        self.assertEqual((await self.client.patch("me/username", json=change)).status_code, 403)
+        await self.authorize("verify_sessions")
+        result = await self.client.post("auth/oidc/complete", json={"mode": "verify_sessions"})
+        self.client.headers["X-CSRF-Token"] = result.json()["csrf"]
+        self.assertEqual((await self.client.delete("me/sessions")).status_code, 204)
+        self.assertEqual((await self.client.get("auth/session")).status_code, 401)
+
+    async def test_closed_during_callback(self):
+        await self.authorize("login")
+        self.rt.cfg.registration_enabled = False
+        self.assertEqual((await self.access()).status_code, 403)
+        self.assertEqual((await self.client.get("auth/session")).status_code, 401)
+
+    async def test_wrong_identity_on_reauth(self):
+        await self.authorize("login")
+        login = await self.access()
+        self.client.headers["X-CSRF-Token"] = login.json()["csrf"]
+        self.key += 1
+        await self.authorize("verify_sessions")
+        res = await self.client.post("auth/oidc/complete", json={"mode": "verify_sessions"})
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual((await self.client.delete("me/sessions")).status_code, 403)
 
     async def test_expired_state_and_no_redirect_override(self):
         invalid = await self.client.post(

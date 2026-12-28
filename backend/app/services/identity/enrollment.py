@@ -23,15 +23,12 @@ from .registration import VERSION, create_account
 from .sessions import digest
 
 
-class SocialApplication(Strict):
+class Application(Strict):
     full_name: str = Field(min_length=1, max_length=120)
     email: str = Field(max_length=254)
     accept_terms: StrictBool
     read_privacy: StrictBool
     version: str = Field(max_length=128)
-
-
-class Application(SocialApplication):
     password: SecretStr = Field(min_length=1, max_length=256)
 
 
@@ -39,27 +36,24 @@ class Completion(Strict):
     request_id: UUID
 
 
-def check_documents(data: SocialApplication):
+def check_documents(data: Application):
     if data.version != VERSION or not data.accept_terms or not data.read_privacy:
         raise Fault(422, "documents", "Confira e aceite os documentos do piloto local.")
 
 
-async def begin(rt: Runtime, data: SocialApplication, external: tuple[str, str, str] | None = None):
-    if (external is None) != isinstance(data, Application):
-        raise invalid()
+async def begin(rt: Runtime, data: Application):
     check_documents(data)
     try:
         profile = ProfileInput(full_name=data.full_name)
     except ValueError:
         raise Fault(422, "name", "Informe um nome válido.") from None
     target = address(data.email)
-    raw = data.password.get_secret_value() if isinstance(data, Application) else None
-    if raw is not None:
-        validate(raw, raw)
+    raw = data.password.get_secret_value()
+    validate(raw, raw)
     secret = secrets.token_urlsafe(32)
     if not await allowed(rt, target.lower(), "signup"):
         return None
-    encoded = await encode(raw, raw) if raw is not None else None
+    encoded = await encode(raw, raw)
     async with rt.db.begin() as db:
         exists = await db.scalar(
             select(Email.account_id).where(Email.comparison_key == target.lower())
@@ -70,9 +64,6 @@ async def begin(rt: Runtime, data: SocialApplication, external: tuple[str, str, 
                 address=target,
                 full_name=profile.full_name,
                 password_hash=encoded,
-                provider=external[0] if external else None,
-                issuer=external[1] if external else None,
-                subject=external[2] if external else None,
                 browser_digest=digest(secret),
                 version=VERSION,
                 expires_at=datetime.now(UTC) + timedelta(minutes=rt.cfg.verification_minutes),

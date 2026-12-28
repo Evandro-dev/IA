@@ -1,8 +1,5 @@
 """One-use browser grants after the provider callback. No subject reaches the SPA."""
 
-import secrets
-from typing import Literal
-
 from fastapi import Request, Response
 
 from app.domain.contracts import Fault, missing
@@ -37,9 +34,6 @@ def denied():
     )
 
 
-FIRST_ACCESS_SECONDS = 300
-
-
 class Pending(Strict):
     name: str
     issuer: str
@@ -51,11 +45,8 @@ class Pending(Strict):
     email: str | None = None
     email_verified: bool = False
 
-
-class FirstAccess(Strict):
-    next: Literal["first_access"] = "first_access"
-    provider: str
-    csrf: str
+    accepted_version: str | None = None
+    session_proof: str | None = None
 
 
 def validate(rt: Runtime, value: str | bytes | None):
@@ -71,33 +62,8 @@ def validate(rt: Runtime, value: str | bytes | None):
 async def finish(rt: Runtime, request: Request):
     key = state_key("finish", request.cookies.get(BIND, ""), "")
     tx, p = validate(rt, await rt.redis.getdel(key))
-    return tx.model_dump(), p
+    return tx, p
 
 
 def clear_binding(response: Response):
     response.delete_cookie(BIND, httponly=True, secure=True, samesite="strict")
-
-
-async def offer_first_access(rt: Runtime, response: Response, tx: Pending):
-    browser, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-    key = state_key("first", browser, csrf)
-    await rt.redis.set(key, tx.model_dump_json(), ex=FIRST_ACCESS_SECONDS)
-    response.set_cookie(
-        BIND, browser, secure=True, httponly=True, samesite="strict", max_age=FIRST_ACCESS_SECONDS
-    )
-    return FirstAccess(provider=tx.name, csrf=csrf)
-
-
-def first_access_key(request: Request):
-    browser = request.cookies.get(BIND)
-    csrf = request.headers.get("X-CSRF-Token")
-    if not browser or not csrf:
-        raise denied()
-    return state_key("first", browser, csrf)
-
-
-async def consume_first_access(rt: Runtime, key: str):
-    tx, p = validate(rt, await rt.redis.getdel(key))
-    if tx.action not in ("login", "register") or tx.sid:
-        raise denied()
-    return tx, p

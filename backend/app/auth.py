@@ -6,13 +6,13 @@ from uuid import UUID
 
 from fastapi import Depends, Request, Security
 from fastapi.security import APIKeyCookie
-from sqlalchemy import update
+from sqlalchemy import delete, update
 
 from app.domain.contracts import Fault, Identity
-from app.infra.models import Session
+from app.infra.models import Audit, Session
 from app.infra.resources import RT, Runtime
 from app.services.identity.credentials import hasher
-from app.services.identity.sessions import digest, identity, lookup, unauthorized
+from app.services.identity.sessions import changed_client, digest, identity, lookup, unauthorized
 
 __all__ = ["Principal", "User", "hasher", "require_admin", "throttle"]
 COOKIE = "ia_session"
@@ -52,11 +52,20 @@ async def principal(
             session.csrf.encode(), request.headers.get("X-CSRF-Token", "").encode()
         ):
             raise Fault(403, "csrf", "Sessão inválida. Atualize a página.")
+        if changed_client(session.client_label, request.headers.get("user-agent", "")):
+            # Revoke only the exact cookie presented. A concurrently rotated token is independent.
+            revoked = await db.scalar(
+                delete(Session)
+                .where(Session.id == session.id, Session.digest == digest(token))
+                .returning(Session.id)
+            )
+            if revoked:
+                db.add(Audit(owner=account.id, target=revoked, event="session.client_changed"))
+                await db.commit()
+            raise unauthorized()
         now = datetime.now(UTC)
-        if (
-            session.last_seen_at
-            and (writing or request.headers.get("X-IA-Activity") == "1")
-            and session.last_seen_at <= now - timedelta(minutes=5)
+        if (writing or request.headers.get("X-IA-Activity") == "1") and (
+            session.last_seen_at is None or session.last_seen_at <= now - timedelta(minutes=5)
         ):
             await db.execute(
                 update(Session)

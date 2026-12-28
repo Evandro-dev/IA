@@ -13,7 +13,7 @@ import { useResponseMode } from '@/features/settings/useResponseMode';
 import { useVisual } from '@/features/sidebar/preferences';
 import { useProjects } from '@/features/projects/useProjects';
 const ProviderReturn = lazy(() =>
-  import('@/features/auth/Providers').then((m) => ({ default: m.ProviderReturn })),
+  import('@/features/auth/ProviderReturn').then((m) => ({ default: m.ProviderReturn })),
 );
 const Login = lazy(() => import('./Login').then((m) => ({ default: m.Login })));
 const Workspace = lazy(() =>
@@ -39,6 +39,8 @@ export function App() {
       '#provider-confirm',
       '#provider-error',
       '#provider-login',
+      '#provider-username',
+      '#provider-sessions',
       '#deletion-confirm',
       '#cancel-confirm',
     ].includes(hash);
@@ -239,6 +241,7 @@ export function App() {
       <Suspense fallback={<p role="status">Carregando acesso…</p>}>
         {returning && state === 'ready' && (
           <ProviderReturn
+            key={hash}
             hash={hash}
             session={session}
             update={update}

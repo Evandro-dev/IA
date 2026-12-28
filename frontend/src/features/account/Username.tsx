@@ -1,44 +1,82 @@
-import { useState, type SubmitEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { Pencil } from 'lucide-react';
+import axios from 'axios';
 import { change, explain, identity } from '@shared/api';
 import { Dialog, field, icon, primary } from '@shared/Dialog';
 import { Password } from '../auth/Fields';
+import { start } from '../auth/Providers';
 import { Row } from '../settings/Rows';
 import type { AccountProps } from './Account';
 
+const valid = /^[a-z0-9][a-z0-9_.-]{1,18}[a-z0-9]$/;
+const provider: Record<string, string> = {
+  google: 'Google',
+  microsoft: 'Microsoft',
+  github: 'GitHub',
+};
+
 export function Username({ session, update }: Pick<AccountProps, 'session' | 'update'>) {
+  const { hash } = useLocation();
+  const go = useNavigate();
+  const social = session.has_password === false;
+  const draft = 'orion:username:' + session.id;
+  const verified = social && hash === '#username-verified';
   const [open, edit] = useState(false);
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
   const [saved, done] = useState(false);
+  const [value, type] = useState(() => (verified ? (sessionStorage.getItem(draft) ?? '') : ''));
+  useEffect(() => {
+    sessionStorage.removeItem(draft);
+  }, [draft]);
+  const unchanged = value === session.username.toLowerCase();
+  const ready = valid.test(value) && !unchanged;
+  const needsProvider = social && !verified;
+  function resetProof() {
+    if (verified) void go('/settings/account', { replace: true });
+  }
   function close() {
-    if (!busy) edit(false);
+    if (busy) return;
+    edit(false);
+    resetProof();
   }
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    if (!data.has('confirm')) return;
+    if (busy || !ready) return;
+    const data = new FormData(event.currentTarget);
     wait(true);
     fail('');
     try {
-      const current = await change('POST', '/auth/reauthenticate', session.csrf, identity, {
-        purpose: 'username',
-        password: data.get('password'),
-      });
-      update(current);
-      const next = await change('PATCH', '/me/username', current.csrf, identity, {
-        username: data.get('username'),
+      if (needsProvider) {
+        sessionStorage.setItem(draft, value);
+        await start(session.method ?? '', session.csrf, 'verify_username');
+        return;
+      }
+      let csrf = session.csrf;
+      if (!social) {
+        const current = await change('POST', '/auth/reauthenticate', csrf, identity, {
+          purpose: 'username',
+          password: data.get('password'),
+        });
+        update(current);
+        csrf = current.csrf;
+      }
+      const next = await change('PATCH', '/me/username', csrf, identity, {
+        username: value,
         confirm: true,
       });
       update(next);
       edit(false);
+      resetProof();
       done(true);
     } catch (e) {
+      sessionStorage.removeItem(draft);
+      if (verified && axios.isAxiosError(e) && e.response?.status === 403) {
+        edit(true);
+        resetProof();
+      }
       fail(explain(e));
-      const input = form.querySelector('input[type=password], input[name=password]');
-      if (input instanceof HTMLInputElement) input.value = '';
     } finally {
       wait(false);
     }
@@ -51,67 +89,88 @@ export function Username({ session, update }: Pick<AccountProps, 'session' | 'up
           saved ? (
             <span role="status">Nome de usuário atualizado.</span>
           ) : (
-            'Identificador privado para entrar na sua conta.'
+            'Seu nome de usuário exclusivo no Orion.'
           )
         }
       >
-        <span>{/^u_[0-9a-f]{32}$/.test(session.username) ? 'Login legado' : session.username}</span>
-        {session.has_password !== false && (
-          <button
-            type="button"
-            aria-label="Editar nome de usuário"
-            title="Editar nome de usuário"
-            className={icon}
-            onClick={() => {
-              fail('');
-              done(false);
-              edit(true);
-            }}
-          >
-            <Pencil size={15} />
-          </button>
-        )}
+        <span className="min-w-0 wrap-anywhere">@{session.username}</span>
+        <button
+          type="button"
+          aria-label="Editar nome de usuário"
+          title="Editar nome de usuário"
+          className={icon}
+          onClick={() => {
+            fail('');
+            done(false);
+            type(valid.test(session.username) ? session.username : '');
+            edit(true);
+          }}
+        >
+          <Pencil size={15} />
+        </button>
       </Row>
-      {open && (
+      {(open || verified) && (
         <Dialog title="Editar nome de usuário" close={close}>
           <form className="grid gap-4 text-sm" onSubmit={(e) => void submit(e)}>
-            <label>
-              Novo nome de usuário
-              <input
-                name="username"
-                data-initial-focus="true"
-                aria-describedby="username-help"
-                required
-                minLength={3}
-                maxLength={30}
-                className={field}
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{1,28}[A-Za-z0-9]"
-              />
-            </label>
-            <p className="text-muted" id="username-help">
-              Use de 3 a 30 letras sem acento, números, pontos, hífens ou sublinhados. Comece e
-              termine com letra ou número. O nome será salvo em minúsculas.
+            <p className="rounded-xl bg-soft px-4 py-3 leading-5">
+              Você só poderá mudar o nome novamente em 30 dias.{' '}
+              {social
+                ? 'Você continuará entrando com o mesmo provedor.'
+                : 'O nome anterior deixará de funcionar para entrar.'}
             </p>
-            <Password label="Confirme sua senha" />
-            <label className="flex min-h-11 items-start gap-3">
-              <input className="mt-1 size-4 shrink-0" required type="checkbox" name="confirm" />
-              Entendo que meu login anterior deixará de funcionar e só poderei alterar o nome de
-              usuário novamente em 30 dias.
-            </label>
+            <div>
+              <label htmlFor="new-username" className="font-medium">
+                Nome de usuário
+              </label>
+              <p className="my-1 text-xs text-muted" id="username-help">
+                Use de 3 a 20 letras minúsculas, números, pontos, sublinhados ou hífens. Comece e
+                termine com letra ou número.
+              </p>
+              <div className="relative">
+                <span aria-hidden className="absolute top-1/2 left-3 -translate-y-1/2 text-muted">
+                  @
+                </span>
+                <input
+                  id="new-username"
+                  name="username"
+                  data-initial-focus="true"
+                  aria-describedby="username-help"
+                  required
+                  minLength={3}
+                  maxLength={20}
+                  className={field + ' pl-8'}
+                  value={value}
+                  onChange={(e) => {
+                    type(e.target.value.toLowerCase().replace(/^@/, ''));
+                    fail('');
+                  }}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+              </div>
+            </div>
+            {!social && <Password label="Confirme sua senha" />}
             {error && (
               <p role="alert" className="text-danger">
                 {error}
               </p>
             )}
-            <div className="flex flex-wrap justify-end gap-4">
-              <button type="button" disabled={busy} onClick={close}>
+            <div className="flex flex-wrap justify-end gap-3">
+              <button
+                type="button"
+                className="rounded-full border border-line px-4 py-2"
+                disabled={busy}
+                onClick={close}
+              >
                 Cancelar
               </button>
-              <button className={primary} disabled={busy}>
-                {busy ? 'Salvando…' : 'Salvar nome de usuário'}
+              <button className={primary} disabled={busy || !ready}>
+                {busy
+                  ? 'Aguarde…'
+                  : needsProvider
+                    ? 'Continuar com ' + (provider[session.method ?? ''] ?? 'o provedor')
+                    : 'Alterar nome de usuário'}
               </button>
             </div>
           </form>

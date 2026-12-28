@@ -137,9 +137,7 @@ test('falha de configuração oferece nova tentativa e cadastro fechado não mos
   await expect(page.locator('input[name=password]')).toHaveCount(0);
 });
 
-test('cadastro pelo provedor dispensa senha e valida a origem do redirecionamento', async ({
-  page,
-}) => {
+test('cadastro social exibe termos e recusa origem inválida', async ({ page }) => {
   await guest(page);
   await page.route('**/auth/options', (r) =>
     r.fulfill({ json: { ...options, providers: ['github', 'google', 'microsoft'] } }),
@@ -151,20 +149,16 @@ test('cadastro pelo provedor dispensa senha e valida a origem do redirecionament
   await page.getByRole('button', { name: 'Criar conta com GitHub' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page).toHaveURL(/\/register$/);
-  await page.goto('/register#provider-signup');
-  await expect(page.getByText(/sem senha local/)).toBeVisible();
-  await expect(page.locator('input[name=password]')).toHaveCount(0);
-  await page.getByLabel('Nome completo').fill('Pessoa de Teste');
-  await page.locator('input[name=email]').fill('prova@example.org');
-  await page.getByLabel(/Aceito os termos/).check();
-  await page.getByLabel(/Li o aviso/).check();
-  const request = page.waitForRequest('**/auth/social/registration');
-  await page.getByRole('button', { name: 'Criar conta', exact: true }).click();
-  const response = await request;
-  expect(response.postDataJSON()).not.toHaveProperty('password');
+  await expect(page.getByText(/Ao continuar com um provedor/)).toBeVisible();
+});
+
+test('retorno recusado oferece recomeço, sem repetir a autorização', async ({ page }) => {
+  const writes = await guest(page);
+  await page.goto('/login#provider-login');
   await expect(page.getByRole('alert')).toBeVisible();
-  await page.getByRole('link', { name: 'Recomeçar o cadastro' }).click();
-  await expect(page.locator('input[name=password]')).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar para entrar' }).click();
+  await expect(page.locator('input[name=username]')).toBeVisible();
+  expect(writes).toEqual(['/auth/oidc/complete']);
 });
 
 test('rotação da galeria, pausa e retomada sem perder o formulário', async ({ page }) => {

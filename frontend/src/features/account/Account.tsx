@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
-import { Pencil, ChevronDown } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { z } from 'zod';
 import { change, explain, get, type Session } from '@shared/api';
 import { Dialog, icon, primary } from '@shared/Dialog';
@@ -17,10 +17,8 @@ import { EmailChange } from './EmailChange';
 const profile = z.object({
   full_name: z.string(),
   display_name: z.string().nullable(),
-  time_zone: z.string().nullable(),
   email: z.string().nullable(),
   verified: z.boolean(),
-  status: z.enum(['active', 'disabled']),
   version: z.number(),
 });
 export type AccountProps = {
@@ -41,7 +39,7 @@ export function Account({ session, update, exit }: AccountProps) {
     compare(undefined);
     edit(undefined);
   }
-  const [editing, edit] = useState<'name' | 'display' | 'zone' | 'email'>();
+  const [editing, edit] = useState<'name' | 'display' | 'email'>();
   const [busy, wait] = useState(false),
     [error, fail] = useState(''),
     [status, done] = useState('');
@@ -102,42 +100,29 @@ export function Account({ session, update, exit }: AccountProps) {
           description={
             p.verified
               ? 'E-mail verificado'
-              : options?.recovery_enabled
-                ? 'Adicione um endereço para recuperar o acesso.'
-                : 'Verificação de e-mail indisponível nesta instalação.'
+              : !local
+                ? 'Acesso pelo provedor, sem endereço verificado no Orion.'
+                : options?.recovery_enabled
+                  ? 'Adicione um endereço para recuperar o acesso.'
+                  : 'Verificação de e-mail indisponível nesta instalação.'
           }
         >
-          <span>{p.email || 'Não vinculado'}</span>
+          <span className="min-w-0 wrap-anywhere">{p.email || 'Não vinculado'}</span>
           {local &&
             options?.recovery_enabled &&
             button(p.email ? 'Alterar e-mail' : 'Adicionar e-mail', 'email')}
         </Row>
-        <Row label="Fuso horário" description="Usado para exibir datas e horários.">
-          <span>{p.time_zone || 'Padrão do navegador'}</span>
-          {button('Editar fuso horário', 'zone')}
+        <Row label="Nome de exibição" description="Como você aparece na barra lateral.">
+          <span>{p.display_name || p.full_name || 'Minha conta'}</span>
+          {button('Editar nome de exibição', 'display')}
         </Row>
       </Group>
       {local && p.verified && options?.recovery_enabled && (
         <Recovery session={session} update={update} />
       )}
-      <Group title="Perfil">
-        <Row label="Nome de exibição" description="Como você aparece na barra lateral.">
-          <span>{p.display_name || p.full_name || 'Minha conta'}</span>
-          {button('Editar nome de exibição', 'display')}
-        </Row>
-        <details className="group">
-          <summary className="settings-action list-none">
-            <Row label="Status da conta" description="Confira o acesso e as permissões atuais.">
-              {p.status === 'active' ? 'Ativa' : 'Desativada'}
-              <ChevronDown size={16} className="group-open:rotate-180" />
-            </Row>
-          </summary>
-          <p className="pb-4 text-sm text-muted">
-            Permissão nesta instalação · {session.admin ? 'Administrador' : 'Usuário'}
-          </p>
-        </details>
+      <Group title="Gerenciar conta">
+        <Deletion session={session} update={update} exit={exit} />
       </Group>
-      <Deletion session={session} update={update} exit={exit} />
       {status && (
         <p role="status" className="mt-3 rounded-xl bg-soft p-3">
           {status}
@@ -173,8 +158,7 @@ export function Account({ session, update, exit }: AccountProps) {
                 <div className="grid gap-2 rounded-xl bg-soft p-3 wrap-anywhere">
                   <strong>Perfil salvo em outra aba</strong>
                   <p>
-                    {latest.full_name} · {latest.display_name || 'Sem nome de exibição'} ·{' '}
-                    {latest.time_zone}
+                    {latest.full_name} · {latest.display_name || 'Sem nome de exibição'}
                   </p>
                   <button
                     type="button"

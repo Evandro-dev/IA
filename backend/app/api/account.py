@@ -6,9 +6,9 @@ from fastapi import APIRouter, Response
 from pydantic import Field, SecretStr, StrictBool, field_validator
 from sqlalchemy import delete
 
-from app.api.auth import clear, cookie
+from app.api.auth import cookie
 from app.auth import User, throttle
-from app.domain.contracts import Fault, Identity, missing
+from app.domain.contracts import Fault, Identity
 from app.domain.identity import NewPassword, ProfileInput, Strict
 from app.infra.models import Account, Audit, Email, Profile, Session
 from app.infra.resources import RT, Runtime
@@ -18,8 +18,6 @@ from app.services.identity.names import rename
 from app.services.identity.sessions import (
     identity,
     locked,
-    lookup,
-    require_recent,
     rotate,
     unauthorized,
 )
@@ -37,7 +35,7 @@ class Reauth(Strict):
 
 
 class UsernameChange(Strict):
-    username: str = Field(min_length=3, max_length=30)
+    username: str = Field(min_length=3, max_length=20)
     confirm: StrictBool
 
     @field_validator("confirm")
@@ -70,7 +68,6 @@ async def details(db, owner: UUID):
         "display_name": p.display_name if p else None,
         "version": p.version if p else 0,
         "locale": p.locale if p else "pt-BR",
-        "time_zone": p.time_zone if p else None,
         "email": e.address if e else None,
         "verified": bool(e),
     }
@@ -91,7 +88,7 @@ async def edit(rt: RT, user: User, body: EditProfile):
             raise Fault(
                 409, "version", "Perfil atualizado em outra aba. Recarregue antes de salvar."
             )
-        fields = body.model_dump(exclude={"version"})
+        fields = body.model_dump(exclude={"version"}, exclude_unset=True)
         if p:
             for name, value in fields.items():
                 setattr(p, name, value)
@@ -148,51 +145,3 @@ async def password(rt: RT, user: User, response: Response, body: ChangePassword)
         view = await identity(db, a, s)
     cookie(rt, response, token, view)
     return view
-
-
-@router.get("/me/sessions")
-async def devices(rt: RT, user: User):
-    async with rt.db() as db:
-        rows = await db.execute(
-            lookup(rt.cfg)
-            .where(Account.id == user.id)
-            .order_by((Session.id == user.session).desc(), Session.created_at.desc())
-        )
-        return [
-            {
-                "id": s.id,
-                "current": s.id == user.session,
-                "client": s.client_label or "Sessão anterior",
-                "created_at": s.created_at,
-                "last_seen_at": s.last_seen_at,
-                "expires_at": s.expires_at,
-                "method": s.method,
-                "idle_expires_at": s.last_seen_at + timedelta(minutes=rt.cfg.session_idle_minutes)
-                if s.last_seen_at
-                else None,
-            }
-            for _, s in rows
-        ]
-
-
-@router.delete("/me/sessions/{id}", status_code=204)
-async def revoke(id: UUID, rt: RT, user: User, response: Response):
-    async with rt.db.begin() as db:
-        if not await db.scalar(
-            delete(Session).where(Session.id == id, Session.owner == user.id).returning(Session.id)
-        ):
-            raise missing()
-        db.add(Audit(owner=user.id, target=id, event="session.revoked"))
-    if id == user.session:
-        clear(rt, response)
-
-
-@router.delete("/me/sessions", status_code=204)
-async def revoke_all(rt: RT, user: User, response: Response):
-    async with rt.db.begin() as db:
-        a, s = await locked(db, rt.cfg, user.id, user.session)
-        require_recent(s, "sessions")
-        a.security_version += 1
-        await db.execute(delete(Session).where(Session.owner == user.id))
-        db.add(Audit(owner=user.id, target=user.id, event="sessions.revoked"))
-    clear(rt, response)

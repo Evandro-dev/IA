@@ -7,27 +7,29 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.contracts import Fault, missing
 from app.domain.identity import ProfileInput, address
-from app.infra.identity_models import Acceptance, ExternalIdentity
-from app.infra.models import Account, Audit, Email, Profile, Session
+from app.infra.identity_models import ExternalIdentity
+from app.infra.models import Account, Audit, Email, Session
 from app.infra.oidc import Provider
 from app.infra.resources import Runtime
 
 from .challenges import notify
-from .names import generated
-from .registration import DOCUMENTS, VERSION
-from .sessions import digest, identity, issue, locked, require_recent, rotate, unauthorized
+from .names import social_username
+from .registration import account_record
+from .sessions import identity, issue, locked, require_recent, rotate, unauthorized
 
 
 def conflict():
-    return Fault(409, "method", "Método de acesso indisponível. Confira os vínculos da conta.")
+    return Fault(
+        409,
+        "method",
+        "Não foi possível vincular este acesso. Entre pelo método original e confira Segurança e login.",
+    )
 
 
 async def attach(db: AsyncSession, a: Account, p: Provider, subject: str):
     # Both callers hold the account lock and have just verified the local identity.
     try:
-        ext = ExternalIdentity(
-            account_id=a.id, provider=p.name, issuer=p.issuer, subject=subject
-        )
+        ext = ExternalIdentity(account_id=a.id, provider=p.name, issuer=p.issuer, subject=subject)
         db.add(ext)
         await db.flush()
         db.add(Audit(owner=a.id, target=ext.id, event="identity.linked"))
@@ -93,86 +95,49 @@ async def register(
     rt: Runtime,
     p: Provider,
     subject: str,
-    full_name: str,
-    email_value: str,
-    accept_terms: bool,
-    read_privacy: bool,
-    version: str,
+    name: str | None,
+    email: str | None,
+    verified: bool,
     agent: str,
 ):
-    """Create a first social account only from a verified provider email and explicit consent."""
-    if version != VERSION or not accept_terms or not read_privacy:
-        raise Fault(422, "documents", "Confira e aceite os documentos do piloto local.")
+    """Account ownership is determined only by the validated issuer and subject."""
     try:
-        profile = ProfileInput(full_name=full_name)
-        target = address(email_value)
-    except (ValueError, Fault):
-        raise Fault(422, "profile", "Confira seu nome e e-mail.") from None
+        profile = ProfileInput(full_name=name or "Usuário do Orion")
+    except ValueError:
+        profile = ProfileInput(full_name="Usuário do Orion")
+    target = None
+    if email and verified:
+        try:
+            target = address(email)
+        except Fault:
+            pass
     now = datetime.now(UTC)
     try:
         async with rt.db.begin() as db:
-            exists = await db.scalar(
+            if target and await db.scalar(
                 select(Email.account_id).where(Email.comparison_key == target.lower())
-            )
-            if exists:
-                raise Fault(
-                    409,
-                    "existing_account",
-                    "Já existe uma conta com este e-mail. Entre nela primeiro e vincule o provedor nas configurações de segurança.",
-                )
-            account = Account(
-                username=generated(),
-                password_hash=None,
-                password_policy="nfc",
-                password_changed_at=None,
-            )
-            db.add(account)
-            await db.flush()
-            db.add(
-                Profile(
-                    account_id=account.id,
-                    **profile.model_dump(include=set(ProfileInput.model_fields)),
-                )
+            ):
+                raise conflict()
+            account = await account_record(
+                db, social_username(profile.full_name), None, now, profile, target
             )
             db.add(
-                Email(
+                ExternalIdentity(
                     account_id=account.id,
-                    address=target,
-                    comparison_key=target.lower(),
-                    verified_at=now,
+                    provider=p.name,
+                    issuer=p.issuer,
+                    subject=subject,
+                    last_used_at=now,
                 )
             )
-            external = ExternalIdentity(
-                account_id=account.id,
-                provider=p.name,
-                issuer=p.issuer,
-                subject=subject,
-            )
-            db.add(external)
-            db.add(Audit(owner=account.id, target=account.id, event="registered"))
-            for kind, document in DOCUMENTS.items():
-                db.add(
-                    Acceptance(
-                        account_id=account.id,
-                        kind=kind,
-                        version=VERSION,
-                        document_digest=digest(document),
-                        action="accept" if kind == "terms" else "acknowledge",
-                    )
-                )
             await db.flush()
-            view, token = await issue(db, rt.cfg, account, agent, None, p.name)
-            return view, token
+            return await issue(db, rt.cfg, account, agent, None, p.name)
     except IntegrityError:
-        raise Fault(
-            409,
-            "existing_account",
-            "Esta identidade ou este e-mail já está associado a uma conta. Entre na conta existente para vincular o provedor.",
-        ) from None
+        raise conflict() from None
 
 
 async def reauthenticate(
-    rt: Runtime, owner: UUID, sid: UUID, p: Provider, subject: str, purpose: str = "identity"
+    rt: Runtime, owner: UUID, sid: UUID, p: Provider, subject: str, purpose: str, csrf: str
 ):
     async with rt.db.begin() as db:
         a, s = await locked(db, rt.cfg, owner, sid)
@@ -186,7 +151,7 @@ async def reauthenticate(
             )
             .with_for_update()
         )
-        if not ext:
+        if not ext or s.csrf != csrf:
             raise unauthorized()
         token = rotate(s)
         s.authenticated_at = datetime.now(UTC)

@@ -1,5 +1,6 @@
 import re
 import secrets
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -41,12 +42,18 @@ def generated():
     return "orion_" + secrets.token_hex(10)
 
 
+def social_username(name: str):
+    clean = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    stem = re.sub("[^a-z0-9]+", ".", clean).strip(".")[:11].rstrip(".")
+    return (stem or "orion") + "." + secrets.token_hex(4)
+
+
 def normalize(value: str):
     if not value.isascii():
         raise Fault(422, "username", "Use apenas caracteres ASCII.")
     key = value.lower()
     if (
-        not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{1,28}[a-z0-9]", key)
+        not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{1,18}[a-z0-9]", key)
         or key.startswith("u_")
         or key in RESERVED
     ):

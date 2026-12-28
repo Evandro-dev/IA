@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from urllib.parse import urlencode
 
 import httpx2 as http
-from pydantic import BaseModel, StrictInt
+from pydantic import BaseModel, StrictBool, StrictInt
 
 from .oidc import Provider, ProviderProfile
 
@@ -20,8 +20,8 @@ class User(BaseModel):
 
 class UserEmail(BaseModel):
     email: str
-    primary: bool
-    verified: bool
+    primary: StrictBool
+    verified: StrictBool
 
 
 @dataclass(frozen=True, repr=False)
@@ -88,9 +88,12 @@ class GithubOAuth:
             if user.id <= 0:
                 raise ValueError("Sujeito ausente.")
             emails = await client.get("https://api.github.com/user/emails", headers=headers)
+            if emails.status_code == 403:
+                return ProviderProfile(subject=str(user.id), name=(user.name or user.login)[:120])
             emails.raise_for_status()
             verified = [
-                item for item in (UserEmail.model_validate(v) for v in emails.json())
+                item
+                for item in (UserEmail.model_validate(v) for v in emails.json())
                 if item.primary and item.verified
             ]
             email = verified[0].email if verified else None

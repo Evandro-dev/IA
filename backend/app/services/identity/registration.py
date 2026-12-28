@@ -50,6 +50,15 @@ async def reset(rt: Runtime, proof: tuple[str, str], body: NewPassword):
 async def create_account(
     db, username: str, encoded: str | None, now: datetime, body: ProfileInput, g: Challenge
 ):
+    a = await account_record(db, username, encoded, now, body, g.address)
+    await MailService.enqueue(db, g.address, "welcome", a, intent=g.id)
+    return a
+
+
+async def account_record(
+    db, username: str, encoded: str | None, now: datetime, body: ProfileInput, target: str | None
+):
+    """Profile, verified contact (when available) and versioned consent in one transaction."""
     a = Account(
         username=username,
         password_hash=encoded,
@@ -59,16 +68,11 @@ async def create_account(
     db.add(a)
     await db.flush()
     db.add(Profile(account_id=a.id, **body.model_dump(include=set(ProfileInput.model_fields))))
-    db.add(
-        Email(
-            account_id=a.id,
-            address=g.address,
-            comparison_key=g.destination,
-            verified_at=now,
+    if target:
+        db.add(
+            Email(account_id=a.id, address=target, comparison_key=target.lower(), verified_at=now)
         )
-    )
     db.add(Audit(owner=a.id, target=a.id, event="registered"))
-    await MailService.enqueue(db, g.address, "welcome", a, intent=g.id)
     for kind, document in DOCUMENTS.items():
         db.add(
             Acceptance(

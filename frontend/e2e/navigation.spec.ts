@@ -222,6 +222,9 @@ test('perfil em conflito, modo sincronizado e sessões privadas', async ({ page 
     last_seen_at: '2026-12-27T08:15:00Z',
     idle_expires_at: '2026-12-27T09:15:00Z',
   };
+  await page.route('**/api/v1/me/security-events', (r) =>
+    r.fulfill({ json: [{ event: 'login', created_at: device.created_at }] }),
+  );
   await page.route('**/api/v1/me/sessions', (r) =>
     r.fulfill({ json: [device, { ...device, id: id(801), current: false, client: 'Firefox' }] }),
   );
@@ -240,6 +243,7 @@ test('perfil em conflito, modo sincronizado e sessões privadas', async ({ page 
   await page.getByRole('button', { name: 'Editar nome', exact: true }).click();
   const field = page.getByLabel('Nome completo');
   await expect(field).toBeFocused();
+  await expect(page.getByText(/Fuso horário|Status da conta/)).toHaveCount(0);
   await field.fill('Minha edição');
   const save = page.getByRole('button', { name: 'Salvar perfil' });
   await save.click();
@@ -263,6 +267,8 @@ test('perfil em conflito, modo sincronizado e sessões privadas', async ({ page 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Firefox')).toBeVisible();
+  await page.getByText(/Atividade recente/).click();
+  await expect(page.getByText('Entrada na conta')).toBeVisible();
 });
 test('armazenamento separa categorias e preserva vínculos ao cancelar', async ({ page }) => {
   await local(page);
@@ -315,4 +321,160 @@ test('armazenamento separa categorias e preserva vínculos ao cancelar', async (
   expect(removed).toBeFalsy();
   await page.getByRole('button', { name: 'Visão geral' }).click();
   await expect(images).toBeVisible();
+});
+
+test('Google abre o chat sem formulário e permite mudar o usuário sem senha local', async ({
+  page,
+}) => {
+  await local(page);
+  const user = {
+    id: owner,
+    username: 'orion_12345678901234567890',
+    display_name: 'Teste',
+    method: 'google',
+    has_password: false,
+    admin: false,
+    csrf: 'fixture',
+  };
+  let signed = false;
+  let completions = 0;
+  await page.route('**/api/v1/auth/session*', (r) => r.fulfill({ json: signed ? user : null }));
+  await page.route('**/api/v1/auth/options', (r) =>
+    r.fulfill({
+      json: {
+        registration_mode: 'public',
+        recovery_enabled: true,
+        providers: ['google'],
+        version: 'latest',
+        documents: { terms: 'teste', privacy: 'aviso' },
+      },
+    }),
+  );
+  await page.route('**/api/v1/auth/oidc/google/start', (r) => {
+    const action: unknown = r.request().postDataJSON();
+    if (!signed) expect(action).toEqual({ action: 'login', accepted_version: 'latest' });
+    else expect(action).toEqual({ action: 'verify_username' });
+    return r.fulfill({ json: { url: 'https://accounts.google.com/mock' } });
+  });
+  await page.route('https://accounts.google.com/mock', (r) => {
+    const path = signed ? 'provider-username' : 'provider-login';
+    const origin = new URL(page.url()).origin;
+    return r.fulfill({
+      contentType: 'text/html',
+      body: '<script>location.replace("' + origin + '/login#' + path + '")</script>',
+    });
+  });
+  await page.route('**/api/v1/auth/oidc/complete', (r) => {
+    completions++;
+    expect(r.request().postDataJSON()).toEqual({ mode: signed ? 'verify_username' : 'access' });
+    signed = true;
+    user.csrf = 'changed' + completions;
+    return r.fulfill({ json: user });
+  });
+  await page.route('**/api/v1/me', (r) =>
+    r.fulfill({
+      json: {
+        full_name: 'Teste',
+        display_name: null,
+        email: 'teste@example.org',
+        verified: true,
+        version: 1,
+      },
+    }),
+  );
+  await page.route('**/api/v1/me/username', (r) => {
+    expect(r.request().headers()['x-csrf-token']).toBe('changed2');
+    expect(r.request().postDataJSON()).toEqual({ username: 'teste.orion', confirm: true });
+    user.username = 'teste.orion';
+    return r.fulfill({ json: user });
+  });
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Entrar com Google' }).click();
+  await expect(page.getByText(/Mock local/)).toBeVisible();
+  expect(completions).toBe(1);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/settings/account');
+  await page.getByRole('button', { name: 'Editar nome de usuário' }).click();
+  await expect(page.locator('input[name=password]')).toHaveCount(0);
+  const input = page.locator('#new-username');
+  await input.fill('ab');
+  const verify = page.getByRole('button', { name: 'Continuar com Google' });
+  await expect(verify).toBeDisabled();
+  await input.fill('teste.orion');
+  await verify.click();
+  const submit = page.getByRole('button', { name: 'Alterar nome de usuário' });
+  await expect(submit).toBeVisible();
+  expect(completions).toBe(2);
+  await expect(input).toHaveValue('teste.orion');
+  await submit.click();
+  await expect(page.getByText('@teste.orion')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('confirmação social de sessões não encerra acessos por si só', async ({ page }) => {
+  await local(page);
+  const user = {
+    id: owner,
+    username: 'teste.orion',
+    admin: false,
+    method: 'google',
+    has_password: false,
+    csrf: 'old',
+  };
+  const session = {
+    id: id(811),
+    method: 'google',
+    current: true,
+    client: 'Chrome · Windows',
+    created_at: '2026-12-27T08:00:00Z',
+    expires_at: '2026-12-27T20:00:00Z',
+    last_seen_at: null,
+    idle_expires_at: null,
+  };
+  let revoked = false;
+  await page.route('**/api/v1/auth/session*', (r) => r.fulfill({ json: user }));
+  await page.route('**/api/v1/me/security-events', (r) => r.fulfill({ json: [] }));
+  await page.route('**/api/v1/me/sessions*', (r) => {
+    if (r.request().method() === 'DELETE') {
+      expect(new URL(r.request().url()).search).toBe('?keep_current=true');
+      expect(r.request().headers()['x-csrf-token']).toBe('rotated');
+      revoked = true;
+      return r.fulfill({ status: 204 });
+    }
+    return r.fulfill({
+      json: revoked
+        ? [session]
+        : [session, { ...session, current: false, id: id(812), client: 'Edge · Windows' }],
+    });
+  });
+  await page.route('**/api/v1/auth/oidc/google/start', (r) => {
+    expect(r.request().postDataJSON()).toEqual({ action: 'verify_sessions' });
+    return r.fulfill({ json: { url: 'https://accounts.google.com/mock' } });
+  });
+  await page.route('https://accounts.google.com/mock', (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body:
+        '<script>location.replace("' +
+        new URL(page.url()).origin +
+        '/login#provider-sessions")</script>',
+    }),
+  );
+  await page.route('**/api/v1/auth/oidc/complete', (r) => {
+    expect(r.request().postDataJSON()).toEqual({ mode: 'verify_sessions' });
+    user.csrf = 'rotated';
+    return r.fulfill({ json: user });
+  });
+  await page.goto('/settings/devices');
+  const others = page.getByRole('button', { name: 'Sair dos outros' });
+  await others.click();
+  await expect(page.locator('input[name=password]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Confirmar com Google' }).click();
+  await expect(page.getByText(/Identidade confirmada. Escolha/)).toBeVisible();
+  expect(revoked).toBe(false);
+  await others.click();
+  await page.getByRole('button', { name: 'Encerrar outras sessões', exact: true }).click();
+  await expect(page.getByText(/Outras sessões encerradas/)).toBeVisible();
+  await expect(others).toHaveCount(0);
+  await expect(page.getByText(/Chrome · Windows/)).toBeVisible();
 });

@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Request, Response, Security
-from typing import Annotated
 from sqlalchemy import delete, func, select
-
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.auth import COOKIE, User, principal, session_cookie, throttle
 from app.domain.contracts import Fault, Identity, Login
 from app.domain.identity import address
@@ -98,7 +98,10 @@ async def login(payload: Login, request: Request, response: Response, rt: RT) ->
 
 @router.get("/session")
 async def current(
-    request: Request, rt: RT, token: Annotated[str | None, Security(session_cookie)], optional: bool = False
+    request: Request,
+    rt: RT,
+    token: Annotated[str | None, Security(session_cookie)],
+    optional: bool = False,
 ) -> Identity | None:
     if optional and not token:
         return None

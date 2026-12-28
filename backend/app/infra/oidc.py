@@ -129,12 +129,17 @@ def subject(p: Provider, nonce: str, tokens, keys) -> ProviderProfile:
         raise ValueError("tenant")
     name = claims.get("name")
     email = claims.get("email")
-    verified = claims.get("email_verified") is True
-    if not isinstance(name, str) or not name.strip():
-        name = claims.get("preferred_username")
+    # Third-party Google addresses and Microsoft aliases are not mailbox proofs.
+    hd = claims.get("hd")
+    verified = (
+        p.name == "google"
+        and claims.get("email_verified") is True
+        and isinstance(email, str)
+        and (email.lower().endswith("@gmail.com") or (isinstance(hd, str) and bool(hd.strip())))
+    )
     if not isinstance(name, str) or not name.strip():
         name = None
-    if not isinstance(email, str) or "@" not in email:
+    if not isinstance(email, str) or "@" not in email or len(email) > 254:
         email = None
         verified = False
     return ProviderProfile(

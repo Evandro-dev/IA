@@ -143,3 +143,52 @@ class IdentityTests(PlatformFixture):
             ).status_code,
             401,
         )
+
+    async def test_keep_current_and_invalidate_other_browser(self):
+        self.assertIsNone((await self.client.get("auth/session?optional=true")).json())
+        self.client.headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0) Chrome/120.0 Edg/120.0"
+        await self.login()
+        old = self.client.cookies["ia_session"]
+        self.client.cookies.clear()
+        self.client.headers["User-Agent"] = "Mozilla/5.0 (iPhone) CriOS/120 Safari/600"
+        await self.login()
+        sessions = (await self.client.get("me/sessions")).json()
+        self.assertEqual([s["client"] for s in sessions], ["Chrome · iOS", "Edge · Windows"])
+        path = "me/sessions?keep_current=true"
+        self.assertEqual((await self.client.delete(path)).status_code, 403)
+        proof = await self.client.post(
+            "auth/reauthenticate", json={"purpose": "sessions", "password": self.password}
+        )
+        self.client.headers["X-CSRF-Token"] = proof.json()["csrf"]
+        self.assertEqual((await self.client.delete(path)).status_code, 204)
+        self.assertEqual((await self.client.delete(path)).status_code, 403)
+        self.assertEqual(len((await self.client.get("me/sessions")).json()), 1)
+        self.client.cookies.clear()
+        self.client.cookies.set("ia_session", old)
+        self.assertEqual((await self.client.get("auth/session")).status_code, 401)
+
+    async def test_different_browser_and_os_revoke_exact_session(self):
+        self.client.headers["User-Agent"] = "Mozilla/5.0 (Macintosh) Chrome/123"
+        await self.login()
+        self.client.headers["User-Agent"] = "Mozilla/5.0 (Macintosh) Chrome/128"
+        self.assertEqual((await self.client.get("auth/session")).status_code, 200)
+        self.client.headers["User-Agent"] = "Mozilla/5.0 (Android) Firefox/60"
+        self.assertEqual((await self.client.get("auth/session")).status_code, 401)
+        self.client.headers["User-Agent"] = "Mozilla/5.0 (Macintosh) Chrome/123"
+        self.assertEqual((await self.client.get("auth/session")).status_code, 401)
+        self.client.cookies.clear()
+        await self.login()
+        events = (await self.client.get("me/security-events")).json()
+        self.assertEqual([e["event"] for e in events], ["login", "session.client_changed", "login"])
+        self.assertEqual(set(events[0]), {"event", "created_at"})
+
+    async def test_legacy_missing_last_seen_does_not_skip_idle_limit(self):
+        await self.login()
+        async with self.rt.db.begin() as db:
+            session = await db.scalar(select(Session).where(Session.owner == self.account.id))
+            assert session
+            session.last_seen_at = None
+            session.created_at = datetime.now(UTC) - timedelta(
+                minutes=self.rt.cfg.session_idle_minutes + 1
+            )
+        self.assertEqual((await self.client.get("auth/session")).status_code, 401)

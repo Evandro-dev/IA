@@ -12,6 +12,7 @@ from pydantic import SecretStr
 
 from app.config import PERSONAL_TENANT, Settings
 from app.infra.oidc import Provider, ProviderProfile, configured, subject
+from app.services.identity.registration import VERSION
 from tests.test_platform import PlatformFixture
 
 
@@ -89,7 +90,11 @@ class OidcClaims(unittest.TestCase):
         self.assertEqual(profile.subject, "abc")
         self.assertEqual(profile.name, "Nome de Teste")
         self.assertEqual(profile.email, "teste@example.org")
-        self.assertTrue(profile.email_verified)
+        self.assertFalse(profile.email_verified)
+        self.assertTrue(check(email="fixture@gmail.com", email_verified=True).email_verified)
+        self.assertTrue(
+            check(email="a@example.org", email_verified=True, hd="example.org").email_verified
+        )
         for bad in [
             {"iss": "https://other.invalid"},
             {"aud": "other"},
@@ -161,7 +166,9 @@ class Federation(PlatformFixture):
                 return_value={"authorization_endpoint": "https://accounts.google.com/example"},
             )
         )
-        self.enterContext(patch("app.infra.oidc.resolve", return_value=ProviderProfile(subject=uuid4().hex)))
+        self.enterContext(
+            patch("app.infra.oidc.resolve", return_value=ProviderProfile(subject=uuid4().hex))
+        )
 
         async def external(action):
             res = await self.client.post("auth/oidc/google/start", json={"action": action})
@@ -172,13 +179,17 @@ class Federation(PlatformFixture):
             self.assertIn("nonce", params)
             path = "auth/oidc/google/callback?code=stub&state=" + params["state"][0]
             result = await self.client.get(path)
-            self.assertEqual(result.headers["location"], "/login#provider-login" if action == "login" else "/login#provider-confirm")
+            self.assertEqual(
+                result.headers["location"],
+                "/login#provider-login" if action == "login" else "/login#provider-confirm",
+            )
             self.assertIn("provider-error", (await self.client.get(path)).headers["location"])
-            return await self.client.post("auth/oidc/complete", json={})
+            return await self.client.post(
+                "auth/oidc/complete", json={"mode": "access" if action == "login" else "confirm"}
+            )
 
         first = await external("login")
-        self.assertEqual(first.status_code, 200)
-        self.assertEqual(first.json()["next"], "first_access")
+        self.assertEqual(first.status_code, 403)
         await self.login()
 
         async def recent():
@@ -203,3 +214,61 @@ class Federation(PlatformFixture):
         self.assertEqual(
             (await self.client.delete("me/identities/" + links[0]["id"])).status_code, 204
         )
+
+    async def test_automatic_google_and_microsoft(self):
+        self.rt.cfg.mail_backend = "test"
+        self.client.base_url = "https://localhost/api/v1/"
+        for name, issuer, verified in (
+            ("google", "https://accounts.google.com", True),
+            ("microsoft", f"https://login.microsoftonline.com/{PERSONAL_TENANT}/v2.0", False),
+        ):
+            with self.subTest(provider=name):
+                p = Provider(name, issuer, "fixture", "test", "https://localhost/callback")
+                email = uuid4().hex + "@gmail.com"
+                sub = uuid4().hex
+                profile = ProviderProfile(
+                    subject=sub, name="Nome de Teste", email=email, email_verified=verified
+                )
+                with (
+                    patch("app.infra.oidc.configured", return_value={name: p}),
+                    patch(
+                        "app.infra.oidc.metadata",
+                        return_value={"authorization_endpoint": issuer + "/example"},
+                    ),
+                    patch("app.infra.oidc.resolve", return_value=profile) as resolve,
+                ):
+
+                    async def complete(action, version, name=name):
+                        prefix = f"auth/oidc/{name}"
+                        start = await self.client.post(
+                            prefix + "/start", json={"action": action, "accepted_version": version}
+                        )
+                        self.assertEqual(start.status_code, 200)
+                        state = parse_qs(urlsplit(start.json()["url"]).query)["state"][0]
+                        response = await self.client.get(
+                            prefix + "/callback?state=" + state + "&code=testing"
+                        )
+                        self.assertEqual(response.headers["location"], "/login#provider-login")
+                        return await self.client.post("auth/oidc/complete", json={"mode": "access"})
+
+                    self.assertEqual((await complete("login", "obsolete")).status_code, 403)
+                    result = await complete("login", VERSION)
+                    self.assertEqual(result.status_code, 200)
+                    view = result.json()
+                    self.assertFalse(view["admin"])
+                    self.assertFalse(view["has_password"])
+                    self.assertEqual(view["method"], name)
+                    self.assertEqual(view["display_name"], "Nome de Teste")
+                    self.assertLessEqual(len(view["username"]), 20)
+                    self.assertNotIn(sub, result.text)
+                    self.assertEqual(
+                        (await self.client.get("me")).json()["email"], email if verified else None
+                    )
+                    self.client.headers["X-CSRF-Token"] = view["csrf"]
+                    self.assertEqual((await self.client.delete("auth/session")).status_code, 204)
+                    resolve.return_value = ProviderProfile(subject=sub, name="Outro nome")
+                    result = await complete("register", VERSION)
+                    self.assertEqual(result.json()["id"], view["id"])
+                    self.assertEqual(result.json()["display_name"], view["display_name"])
+                    self.client.headers["X-CSRF-Token"] = result.json()["csrf"]
+                    self.assertEqual((await self.client.delete("auth/session")).status_code, 204)

@@ -30,9 +30,32 @@ No desenvolvimento local, **Configurar** abre as instruções e o link oficial d
 
 Na raiz, execute `.\backend\.venv\Scripts\python.exe ops/oauth.py google`, substituindo o último argumento por `microsoft` ou `github` conforme necessário. O assistente pergunta pelo ID e pelo valor do segredo do aplicativo no próprio terminal. Jamais os passe como argumentos. O diretório privado `.secrets/oauth` recebe um valor por arquivo e é montado apenas na API. O assistente se recusa a substituir arquivos existentes. Após confirmação, a API reinicia com o perfil HTTPS. `ops/oauth.py check` confere o início da autorização e a URL de retorno. A troca de código e o consentimento exigem uma sessão real no provedor.
 
-Em uma conta existente, entre com a senha local e vincule o provedor em **Configurações → Segurança e login** antes de usá-lo no acesso. O cadastro por provedor exige verificação de e-mail do Orion e aceite dos documentos. O Orion não associa contas por coincidência de e-mail. Para a Microsoft o padrão é o [tenant de contas pessoais](https://learn.microsoft.com/en-us/dotnet/api/microsoft.identity.client.tenantprofile.tenantid). Um UUID organizacional limita o acesso ao tenant indicado.
+#### Entrada e cadastro pelo provedor
+
+**Entrar** e **Criar conta** seguem o mesmo retorno. O botão social informa sobre a criação de conta e o aceite dos documentos, disponíveis antes do clique. A interface envia `accepted_version` para o início da autorização somente com documentos disponíveis. O servidor guarda a versão válida no estado temporário e confere novamente a política de inscrição no retorno. A inscrição local por senha mantém seus próprios aceites e a prova de e-mail.
+
+1. O servidor confere provedor, navegador, estado de uso único, PKCE e os dados do provedor. No OpenID Connect, verifica também assinatura, audiência, emissor e nonce. O retorno não transporta dados do perfil nem provas no fragmento da URL.
+2. A interface chama `POST /api/v1/auth/oidc/complete` uma vez com `mode=access`. Se o emissor e o identificador já estiverem vinculados, a sessão usa a conta ativa existente, inclusive ao vir de **Criar conta**. Os dados do perfil editado são preservados.
+3. Para uma identidade nova, com inscrição aberta e aceite vigente, conta, perfil, vínculo, aceites e sessão são gravados juntos. A conta inicia sem senha local e sem privilégios de administração. Nome ausente recebe um valor editável. A falta de e-mail confiável permite acesso pelo provedor, sem definir um destino de recuperação.
+4. Um e-mail verificado já ocupado gera conflito. Para preservar uma conta local, entre nela antes de escolher **Segurança e login → Vincular**. A instalação não combina contas pelo e-mail. Cadastros antigos que aguardam a prova de e-mail continuam podendo concluí-la.
+
+Para novas contas, um endereço do [Google](https://developers.google.com/identity/sign-in/web/backend-auth) requer verificação e domínio Gmail ou Workspace. Um endereço externo usado no Google pode mudar de titular. O [Microsoft Entra](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference) não garante a posse do endereço via `email` ou `preferred_username`. O [GitHub](https://docs.github.com/en/rest/users/emails) exige endereço principal verificado. Não há importação de telefone ou permissões de contatos. Contas antigas preservam seus dados.
+
+Para a Microsoft o padrão é o [tenant de contas pessoais](https://learn.microsoft.com/en-us/dotnet/api/microsoft.identity.client.tenantprofile.tenantid). Um UUID organizacional limita o acesso ao tenant indicado.
 
 ### Operação do perfil local com HTTPS
+
+#### Conta e sessões
+
+- O lápis em **Conta** permite alterar o usuário após confirmação local ou pelo provedor da sessão. Novos nomes seguem o protótipo de 3 a 20 caracteres e o intervalo de 30 dias. Usuários anteriores continuam válidos até o titular optar por alterar. As datas acompanham o navegador, mantendo a coluna antiga no banco.
+- **Segurança e login → Sessões ativas** exibe navegador e sistema aproximados para novas sessões, método, acesso atual, criação, atividade e vencimentos. A lista em `GET /me/security-events` limita a consulta aos 25 últimos eventos de segurança do titular. Os caminhos são relativos a `/api/v1`.
+- `DELETE /me/sessions/{id}` exige sessão ativa e CSRF do titular. `DELETE /me/sessions` encerra todas as sessões. Com `keep_current=true`, preserva a sessão recém-confirmada. Ambas as operações em lote exigem nova autenticação para a finalidade de sessões e invalidam a autorização após o uso.
+- `verify_username` e `verify_sessions` vinculam a confirmação social à sessão, à finalidade e à identidade cadastrada. A alteração efetiva exige uma ação explícita. As credenciais da sessão são rotacionadas. O provedor controla se solicitará nova senha.
+- Uma mudança simultânea das famílias conhecidas de navegador e sistema no mesmo cookie encerra essa sessão e gera evento. Navegadores antigos sem rótulo completo e agentes desconhecidos não disparam essa regra. Alterações de versão isoladas são toleradas. São sinais aproximados, sujeitos a falsos positivos e falsificação. Não há identificação física garantida, rastreamento por IP ou geolocalização. Veja [OWASP sobre cookies](https://cheatsheetseries.owasp.org/cheatsheets/Cookie_Theft_Mitigation_Cheat_Sheet.html).
+
+As referências públicas do [ChatGPT](https://help.openai.com/en/articles/4936824-changing-your-account-sign-in-method) e do [Manus](https://help.manus.im/en/articles/11712029-what-can-i-do-if-i-forget-my-password) descrevem entrada pelo provedor. O [gerenciamento de sessões do ChatGPT](https://help.openai.com/en/articles/20001257-managing-active-sessions-in-chatgpt) orientou a revisão de acessos. O cadastro direto e os critérios de segurança acima são decisões do Orion. Essas fontes não garantem a ausência de verificações adicionais em todo acesso.
+
+#### Instalação local
 
 Em uma nova instalação, prepare pastas privadas `.secrets/https` e `.secrets/oauth` com acesso limitado ao operador e ao sistema. Gere um certificado local com `.\backend\.venv\Scripts\python.exe ops/issue_localhost.py`. O script só aceita uma pasta vazia. Confirme o hash SHA-256 do arquivo `localhost.cer` e a identidade do emissor antes de confiar nesse certificado público para o usuário atual do Windows. O certificado dura 180 dias, tem apenas o nome `localhost` e não é uma autoridade certificadora. Nunca importe ou divulgue `server.key`. Para renovar, preserve a pasta anterior e emita outro certificado em uma pasta vazia. Retire a confiança do certificado antigo pelo gerenciador de certificados do usuário, conferindo a impressão digital exata.
 

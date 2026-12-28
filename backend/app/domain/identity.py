@@ -1,6 +1,5 @@
 import unicodedata
 from typing import Literal
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from email_validator import EmailNotValidError, validate_email
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
@@ -25,7 +24,6 @@ class Strict(BaseModel):
 class ProfileInput(Strict):
     full_name: str = Field(min_length=1, max_length=120)
     display_name: str | None = Field(None, max_length=60)
-    time_zone: str = Field("UTC", min_length=1, max_length=80)
     locale: Literal["pt-BR"] = "pt-BR"
 
     @field_validator("full_name", "display_name", mode="before")
@@ -35,15 +33,6 @@ class ProfileInput(Strict):
             if any(unicodedata.category(c) in ("Cc", "Cs") for c in v):
                 raise ValueError("Nome inválido")
             return v.strip() or None
-        return v
-
-    @field_validator("time_zone")
-    @classmethod
-    def zone(cls, v: str):
-        try:
-            ZoneInfo(v)
-        except (ValueError, ZoneInfoNotFoundError):
-            raise ValueError("Fuso inválido") from None
         return v
 
 

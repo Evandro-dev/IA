@@ -71,8 +71,8 @@ export function Names({
   data,
   focus,
 }: {
-  focus?: 'name' | 'display' | 'zone';
-  data?: { full_name: string; display_name: string | null; time_zone: string | null };
+  focus?: 'name' | 'display';
+  data?: { full_name: string; display_name: string | null };
 }) {
   return (
     <>
@@ -99,22 +99,6 @@ export function Names({
           defaultValue={data?.display_name ?? ''}
         />
       </label>
-      <label>
-        Fuso horário
-        <input
-          className={field}
-          required
-          data-initial-focus={focus === 'zone'}
-          name="time_zone"
-          defaultValue={data?.time_zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
-          list="zones"
-        />
-      </label>
-      <datalist id="zones">
-        {['UTC', ...Intl.supportedValuesOf('timeZone')].map((z) => (
-          <option value={z} key={z} />
-        ))}
-      </datalist>
     </>
   );
 }

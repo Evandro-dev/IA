@@ -163,7 +163,11 @@ class RegistrationTests(PlatformFixture):
 
     async def test_profile_and_sessions(self):
         await self.login()
-        data = {"version": 0, "full_name": "João", "time_zone": "UTC"}
+        data = {"version": 0, "full_name": "João"}
+        self.assertEqual(
+            (await self.client.patch("me", json={**data, "time_zone": "UTC"})).status_code, 422
+        )
+        self.assertNotIn("time_zone", (await self.client.get("me")).json())
         self.assertEqual((await self.client.patch("me", json=data)).status_code, 200)
         self.assertEqual((await self.client.patch("me", json=data)).status_code, 409)
         self.assertEqual((await self.client.get("auth/session")).json()["display_name"], "João")

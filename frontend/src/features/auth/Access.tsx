@@ -32,7 +32,7 @@ export function Access({
   update: (s: Session | null) => void;
   close: () => void;
 }) {
-  const { pathname, hash } = useLocation();
+  const { pathname } = useLocation();
   const proof = currentProof();
   const [step, setStep] = useState<Step>(
     pathname === '/verify' ? 'verify' : pathname === '/register' ? 'help' : 'forgot',
@@ -113,13 +113,6 @@ export function Access({
   if (step === 'help' && options?.registration_mode === 'public' && options.documents)
     return (
       <Signup
-        social={hash === '#provider-signup' || hash.startsWith('#provider-first-access:')}
-        socialProof={
-          hash.startsWith('#provider-first-access:')
-            ? hash.slice('#provider-first-access:'.length)
-            : ''
-        }
-        update={(s) => update(s)}
         providers={options.providers}
         setup={options.provider_setup}
         close={close}

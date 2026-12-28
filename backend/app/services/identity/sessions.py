@@ -3,7 +3,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
@@ -25,11 +25,8 @@ def active(cfg: Settings):
         Session.expires_at > func.clock_timestamp(),
         Account.status == "active",
         Session.security_version == Account.security_version,
-        or_(
-            Session.last_seen_at.is_(None),
-            Session.last_seen_at
-            > func.clock_timestamp() - timedelta(minutes=cfg.session_idle_minutes),
-        ),
+        func.coalesce(Session.last_seen_at, Session.created_at)
+        > func.clock_timestamp() - timedelta(minutes=cfg.session_idle_minutes),
     )
 
 
@@ -63,18 +60,43 @@ async def identity(db: AsyncSession, a: Account, s: Session):
 
 
 def client_label(agent: str):
-    return next(
-        (
-            label
-            for token, label in (
-                ("Edg/", "Edge"),
-                ("Firefox/", "Firefox"),
-                ("Chrome/", "Chrome"),
-                ("Safari/", "Safari"),
-            )
-            if token in agent
-        ),
-        "Outro navegador",
+    """Approximate display only. Never authorize by a User-Agent or retain the raw string."""
+    agent = agent[:1024]
+    browsers = (
+        ("EdgiOS/", "Edge"),
+        ("EdgA/", "Edge"),
+        ("Edg/", "Edge"),
+        ("OPR/", "Opera"),
+        ("SamsungBrowser/", "Samsung Internet"),
+        ("FxiOS/", "Firefox"),
+        ("Firefox/", "Firefox"),
+        ("CriOS/", "Chrome"),
+        ("Chrome/", "Chrome"),
+        ("Safari/", "Safari"),
+    )
+    systems = (
+        ("iPad", "iPadOS"),
+        ("iPhone", "iOS"),
+        ("Android", "Android"),
+        ("CrOS", "ChromeOS"),
+        ("Windows", "Windows"),
+        ("Macintosh", "macOS"),
+        ("Linux", "Linux"),
+    )
+    browser = next((label for token, label in browsers if token in agent), "Outro navegador")
+    system = next((label for token, label in systems if token in agent), None)
+    return f"{browser} · {system}" if system else browser
+
+
+def changed_client(stored: str | None, agent: str):
+    """Ignore version upgrades, legacy labels, ambiguous clients and single-signal changes."""
+    before = (stored or "").split(" · ")
+    after = client_label(agent).split(" · ")
+    return (
+        len(before) == len(after) == 2
+        and "Outro navegador" not in (before[0], after[0])
+        and before[0] != after[0]
+        and before[1] != after[1]
     )
 
 

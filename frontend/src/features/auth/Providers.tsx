@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { change, get, explain, identity, type Session } from '@shared/api';
 import { primary } from '@shared/Dialog';
-import { AuthDialog } from './AuthDialog';
 import { Password } from './Fields';
 import { ProviderMark } from './ProviderMark';
 import { ProviderSetup, order, type ProviderName } from './ProviderSetup';
@@ -15,26 +13,32 @@ const labels: Record<string, string> = {
   microsoft: 'Microsoft',
 };
 const methods = z.array(z.object({ provider: z.string(), id: z.uuid() }));
-const firstAccess = z.object({
-  next: z.literal('first_access'),
-  provider: z.string(),
-  csrf: z.string(),
-});
-const providerCompletion = z.union([identity, firstAccess]);
-type Action = 'login' | 'register' | 'link' | 'cancel_deletion' | 'verify_deletion';
+type Action =
+  | 'login'
+  | 'register'
+  | 'link'
+  | 'cancel_deletion'
+  | 'verify_deletion'
+  | 'verify_username'
+  | 'verify_sessions';
 const hosts: Record<string, string> = {
   github: 'github.com',
   google: 'accounts.google.com',
   microsoft: 'login.microsoftonline.com',
 };
-export async function start(name: string, csrf = '', action: Action = csrf ? 'link' : 'login') {
+export async function start(
+  name: string,
+  csrf = '',
+  action: Action = csrf ? 'link' : 'login',
+  accepted_version?: string,
+) {
   if (!Object.hasOwn(hosts, name)) throw new Error('Provedor indisponível.');
   const result = await change(
     'POST',
     (name === 'github' ? '/auth/oauth/' : '/auth/oidc/') + name + '/start',
     csrf,
     z.object({ url: z.url() }),
-    { action },
+    { action, accepted_version },
   );
   const url = new URL(result.url);
   if (url.protocol !== 'https:' || url.username || url.password || url.host !== hosts[name])
@@ -44,11 +48,13 @@ export async function start(name: string, csrf = '', action: Action = csrf ? 'li
 export function SocialLogin({
   providers,
   setup = false,
+  consent,
   action = 'login',
   fail,
 }: {
   providers: string[];
   setup?: boolean;
+  consent?: { version: string; documents: { terms: string; privacy: string } | null };
   action?: 'login' | 'register' | 'cancel_deletion';
   fail: (message: string) => void;
 }) {
@@ -66,13 +72,25 @@ export function SocialLogin({
     }
     wait(name);
     fail('');
-    void start(name, '', action).catch((e: unknown) => {
-      fail(explain(e));
-      wait(undefined);
-    });
+    void start(name, '', action, consent?.documents ? consent.version : undefined).catch(
+      (e: unknown) => {
+        fail(explain(e));
+        wait(undefined);
+      },
+    );
   }
   return (
     <>
+      {consent?.documents && providers.length > 0 && (
+        <details className="text-xs leading-5 text-muted">
+          <summary className="cursor-pointer">
+            Ao continuar com um provedor, você aceita os termos e confirma a leitura do aviso de
+            privacidade. Se for seu primeiro acesso, criaremos sua conta.
+          </summary>
+          <p className="mt-2">{consent.documents.terms}</p>
+          <p className="mt-2">{consent.documents.privacy}</p>
+        </details>
+      )}
       <div className="grid gap-2" data-providers>
         <div className={compact ? 'grid grid-cols-3 gap-1.5' : 'grid gap-2'}>
           {names.map((name) => {
@@ -194,91 +212,5 @@ export function Methods({ session, update }: Props) {
         );
       })}
     </div>
-  );
-}
-export function ProviderReturn({
-  session,
-  update,
-  failed,
-  hash,
-}: {
-  session: Session | null;
-  update: Props['update'];
-  failed: boolean;
-  hash: string;
-}) {
-  const go = useNavigate();
-  const cancel = hash === '#cancel-confirm';
-  const verify = hash === '#deletion-confirm';
-  const [busy, wait] = useState(false);
-  const autoStarted = useRef(false);
-  const automaticLogin = hash === '#provider-login' && !session;
-  const [error, fail] = useState(
-    failed || (verify && !session) || (cancel && session)
-      ? 'O provedor não confirmou a operação.'
-      : '',
-  );
-  function close() {
-    if (!busy) void go(session ? '/settings/security' : '/login', { replace: true });
-  }
-  const complete = useCallback(async () => {
-    if (busy) return;
-    wait(true);
-    try {
-      if (cancel) {
-        await change('POST', '/auth/social/cancel-deletion', '', z.unknown(), {});
-        void go('/login#reactivated', { replace: true });
-        return;
-      }
-      const result = await change(
-        'POST',
-        '/auth/oidc/complete',
-        session?.csrf ?? '',
-        providerCompletion,
-        {},
-      );
-      if ('next' in result) {
-        void go('/register#provider-first-access:' + result.csrf, { replace: true });
-        return;
-      }
-      update(result);
-      void go(
-        verify ? '/settings/account#delete-confirmed' : session ? '/settings/security' : '/',
-        { replace: true },
-      );
-    } catch (e) {
-      fail(explain(e));
-    } finally {
-      wait(false);
-    }
-  }, [busy, cancel, go, session, update, verify]);
-  useEffect(() => {
-    if (automaticLogin && !autoStarted.current && !failed) {
-      autoStarted.current = true;
-      void complete();
-    }
-  }, [automaticLogin, failed, complete]);
-
-  return (
-    <AuthDialog
-      title={automaticLogin ? 'Entrando com o provedor' : 'Confirmar acesso'}
-      close={close}
-    >
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : automaticLogin ? (
-        <p role="status">Validando sua sessão com o provedor…</p>
-      ) : (
-        <button className={primary} disabled={busy} onClick={() => void complete()}>
-          {cancel
-            ? 'Cancelar exclusão'
-            : verify
-              ? 'Voltar à confirmação'
-              : session
-                ? 'Confirmar vínculo'
-                : 'Concluir login'}
-        </button>
-      )}
-    </AuthDialog>
   );
 }
