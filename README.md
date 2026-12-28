@@ -4,7 +4,7 @@ Plataforma local com conversas privadas, memória por conta, projeto e conversa,
 
 ## Usar a aplicação no Docker Desktop
 
-Abra [a aplicação](http://localhost:8000) e entre com sua conta. Para iniciar ou atualizar a instalação, use os comandos da seção [Docker Compose](#docker-compose). A barra lateral reúne projetos, histórico, tarefas e biblioteca. O menu do perfil abre as configurações de conta e segurança. Consulte o [guia de identidade, convites e navegação](docs/IDENTIDADE.md).
+Abra [a aplicação](http://127.0.0.1:8000), clique em **Entrar** e use **Criar conta** para se cadastrar. Abra o link recebido no [Mailpit local](http://127.0.0.1:8025) no mesmo perfil do navegador. Use dados de teste. Essa caixa é compartilhada por quem tem acesso ao computador e não envia e-mails para fora. Para iniciar ou atualizar a instalação, use os comandos da seção [Docker Compose](#docker-compose). A barra lateral reúne projetos, histórico, tarefas e biblioteca. O menu do perfil abre as configurações de conta e segurança. Consulte o [guia de identidade e operação](backend/README.md#autenticação-e-navegação).
 
 - Novo chat abre `/`. O primeiro envio aceito cria a URL privada `/c/{uuid}`. Reabra pelo histórico ou com o link na mesma conta. Use Ctrl+K ou ⌘K para pesquisar conversas. Na busca, filtre por estado ou projeto.
 - Em Memória salve a chave `idioma` com o valor `português brasileiro`. Envie `/contexto idioma` para conferir a recuperação. A chave mais específica prevalece. Use `sempre_` no início da chave para recuperar uma preferência sem termos em comum, dentro do orçamento.
@@ -58,11 +58,15 @@ Requer engine Linux funcional. O arquivo da raiz `.env` não participa da aplica
 py ops/provision.py
 docker compose --env-file backend/.env.example config --quiet
 docker compose --env-file backend/.env.example up --build -d --wait --wait-timeout 180
-# Execute a linha seguinte apenas para criar a primeira conta em uma instalação nova.
+# Opcional na primeira instalação, apenas para provisionar o administrador local.
 docker compose --env-file backend/.env.example exec api python -m app.manage evandro --admin
 ```
 
-Só a porta 8000 da API é publicada, em loopback. A interface é compilada num estágio Node e servida pela API. Os serviços são postgres, redis, migrate, api e worker. O Compose é um perfil local, com chaves geradas em `.secrets`. Preserve esses arquivos junto de backups protegidos. Gerar outras senhas não altera as credenciais de um volume já iniciado. Para pausar use `docker compose --env-file backend/.env.example stop --timeout 100`.
+As portas 8000 da aplicação e 8025 do Mailpit ficam em loopback. O SMTP é interno. A interface é compilada num estágio Node e servida pela API. Os serviços são postgres, redis, migrate, api, worker e mailpit. O Compose é um perfil local, com chaves geradas em `.secrets`. Preserve esses arquivos junto de backups protegidos. Gerar outras senhas não altera as credenciais de um volume já iniciado. Para pausar use `docker compose --env-file backend/.env.example stop --timeout 100`.
+
+O Compose local usa cadastro público verificado. Para suspender novas inscrições, defina `REGISTRATION_ENABLED=false` ao criar os serviços. Os registros históricos do fluxo antigo continuam no PostgreSQL. A API real da OpenAI permanece desligada.
+
+Em **Configurações → Conta → Excluir conta**, a confirmação encerra imediatamente as sessões e interrompe as tarefas. Há 30 dias para reativar a conta em **Entrar → Cancelar exclusão**. A última conta administradora ativa é protegida. Revise o procedimento de recuperação de backup antes de restaurar qualquer cópia.
 
 ## Referências do projeto
 

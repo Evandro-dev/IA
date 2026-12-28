@@ -78,7 +78,14 @@ async def remove_records(db, account: Account):
         )
         for model in (Challenge, Outbox):
             await db.execute(
-                delete(model).where(model.account_id.is_(None), model.parent_id.in_(ids))
+                delete(model).where(
+                    model.account_id.is_(None),
+                    (model.parent_id.in_(ids))
+                    | (
+                        model.purpose.in_(["signup", "grant.signup", "reset"])
+                        & (func.lower(model.address) == primary.comparison_key)
+                    ),
+                )
             )
         await db.execute(
             delete(PendingSignup).where(func.lower(PendingSignup.address) == primary.comparison_key)

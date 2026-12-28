@@ -59,7 +59,9 @@ async def signed_in(request: Request, rt: Runtime):
 
 def denied():
     return Fault(
-        403, "identity", "A confirmação do provedor não está disponível. Entre com a senha local."
+        403,
+        "identity",
+        "Não foi possível confirmar a operação. Recomece pelo seu método de acesso.",
     )
 
 

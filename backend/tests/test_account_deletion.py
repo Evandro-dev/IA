@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.infra.identity_models import AccountDeletion
 from app.infra.models import Account, Conversation, Resource, Run, Session, Task
+from app.services.identity.deletion import last_admin
 from app.services.identity.erasure import advance
 from app.services.storage import path_of, sample
 from tests.test_platform import PlatformFixture
@@ -48,6 +49,26 @@ class DeletionTests(PlatformFixture):
                 (await self.client.post("me/deletion", json=self.payload)).status_code, 409
             )
         self.assertEqual((await self.client.get("auth/session")).status_code, 200)
+
+    async def test_only_active_admin_counts(self):
+        # All changes below are rolled back when the session closes.
+        async with self.rt.db() as db:
+            first = await db.get(Account, self.account.id)
+            assert first
+            self.assertFalse(await last_admin(db, first))
+            others = await db.scalar(
+                select(Account.id).where(Account.admin.is_(True), Account.status == "active")
+            )
+            first.admin = True
+            await db.flush()
+            self.assertEqual(await last_admin(db, first), others is None)
+            second = Account(username=uuid4().hex, admin=True, status="active")
+            db.add(second)
+            await db.flush()
+            self.assertFalse(await last_admin(db, first))
+            second.status = "disabled"
+            await db.flush()
+            self.assertEqual(await last_admin(db, first), others is None)
 
     async def test_revocation_and_cancel(self):
         async with self.rt.db.begin() as db:

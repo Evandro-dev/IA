@@ -8,8 +8,11 @@ import { SocialLogin } from './Providers';
 import { Password } from './Fields';
 
 export function CancelDeletion({ providers, close }: { providers: string[]; close: () => void }) {
-  const { hash, state }: { hash: string; state: unknown } = useLocation();
-  const due = z.object({ due: z.iso.datetime({ offset: true }) }).safeParse(state);
+  const location = useLocation();
+  const hash = location.hash;
+  const due = z
+    .object({ due: z.iso.datetime({ offset: true }) })
+    .safeParse(location.state as unknown);
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
   const go = useNavigate();

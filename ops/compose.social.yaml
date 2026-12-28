@@ -1,0 +1,18 @@
+# Ativação opcional em loopback com proxy TLS local, sem publicação.
+x-private-origin: &private-origin
+  PUBLIC_ORIGIN: https://localhost:8443
+  ORIGINS: '["https://localhost:8443"]'
+services:
+  api:
+    environment:
+      <<: *private-origin
+      IA_SECRETS_DIR: /run/secrets:/run/oauth
+    volumes:
+      - type: bind
+        source: ./.secrets/oauth
+        target: /run/oauth
+        read_only: true
+        bind:
+          create_host_path: false
+  worker:
+    environment: *private-origin

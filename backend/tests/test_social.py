@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from app.api.identities import BIND, state_key
 from app.infra.github import GithubOAuth
-from app.infra.identity_models import ExternalIdentity
+from app.infra.identity_models import Challenge, ExternalIdentity, Outbox
 from app.infra.models import Email
 from app.infra.oidc import Provider
 from app.services.identity.registration import VERSION
@@ -132,6 +132,18 @@ class SocialTests(PlatformFixture):
             ).status_code,
             201,
         )
+        async with self.rt.db() as db:
+            owner = await db.scalar(select(Email.account_id).where(Email.address == self.email))
+            self.assertIsNotNone(owner)
+            for table in (Challenge, Outbox):
+                self.assertEqual(
+                    await db.scalar(
+                        select(table.account_id).where(
+                            table.address == self.email, table.purpose == "signup"
+                        )
+                    ),
+                    owner,
+                )
         self.assertEqual(
             (
                 await self.client.post(

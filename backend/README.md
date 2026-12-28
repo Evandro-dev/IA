@@ -4,7 +4,31 @@ Pacote `app` em Python 3.15.3. Execute nesta pasta. Prepare o ambiente com `uv s
 
 ## Autenticação e navegação
 
-O login legado continua aceitando o campo `username`. O cliente novo usa `identifier` com usuário ou e-mail verificado. Para criar uma conta pelo terminal, confirme a senha duas vezes. Veja o [guia de identidade](../docs/IDENTIDADE.md) para prazos, revisões 0005–0007, fluxo de convites, recuperação, sessões e testes do piloto.
+O login legado continua aceitando o campo `username`. O cliente novo usa `identifier` com usuário ou e-mail verificado. O cadastro público é iniciado em `/register`. A prova de e-mail deve ser aberta no navegador em que a inscrição começou. O Compose usa Mailpit e Mock local. O registro em produção permanece fechado.
+
+### Exclusão com prazo de 30 dias
+
+A revisão 0012 adiciona `account_deletions`. Todas as rotas abaixo utilizam o prefixo `/api/v1`.
+
+- `GET /me/deletion` informa o prazo e a restrição do último administrador. O servidor confere a restrição novamente durante a transação.
+- `POST /auth/reauthenticate` com finalidade `deletion` renova a sessão. Para acesso somente social, confirme a identidade vinculada com a ação `verify_deletion`. Use o novo CSRF em `POST /me/deletion` com `{"confirmation":"EXCLUIR"}`.
+- A resposta 202 fornece `due_at`. A conta fica bloqueada, as sessões são revogadas e tarefas interrompidas. Até o prazo, `POST /auth/deletion/cancel` recebe identificador e senha. Para contas sociais, conclua `cancel_deletion` em `POST /auth/social/cancel-deletion`. O cancelamento exige novo login.
+- O worker processa vencimentos em etapas retomáveis. Uma falha de armazenamento ou do provedor remoto mantém a exclusão pendente. O registro de conclusão preserva UUID e dados de controle. O volume privado mantém marcadores em `.retired` para bloquear reativação durante restaurações.
+- Uma cópia antiga ainda pode conter dados pessoais. Mantenha backups e marcadores sob acesso restrito. `python ops/backup.py` na raiz captura banco e objetos. `--test` usa apenas o projeto isolado. `drill` verifica os arquivos e reaplica marcadores em um novo banco isolado. Backups antigos sem origem exigem a origem explícita. Não promova uma restauração sem reconciliar os pedidos, cancelamentos e exclusões posteriores ao snapshot com o volume atual. Uma cópia anterior à 0012 com contas já apagadas fica bloqueada para revisão.
+
+### Provedores opcionais
+
+A sobreposição `ops/compose.social.yaml` espera um proxy HTTPS local confiável em `https://localhost:8443`, com o host preservado e sem registro de parâmetros de consulta. Use somente em ambiente privado, mantendo o Mailpit em loopback. Monte na raiz `.secrets/oauth` apenas os arquivos do provedor contratado, um valor por arquivo. Não use a senha de uma pessoa.
+
+| Provedor | Arquivos | Caminho de retorno sob a origem HTTPS |
+|---|---|---|
+| [Google](https://developers.google.com/identity/openid-connect/openid-connect) | `google_client_id`, `google_client_secret` | `/api/v1/auth/oidc/google/callback` |
+| [Microsoft](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) | `microsoft_client_id`, `microsoft_client_secret`, `microsoft_tenant` (UUID) | `/api/v1/auth/oidc/microsoft/callback` |
+| [GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) | `github_client_id`, `github_client_secret` | `/api/v1/auth/oauth/github/callback` |
+
+Valide a composição na raiz com `docker compose --env-file backend/.env.example -f compose.yaml -f ops/compose.social.yaml config --quiet`. O Compose padrão não ativa a sobreposição. A opção de login só aparece com configuração válida. Cadastro com provedor exige verificação de e-mail do Orion e aceite dos documentos. Identidades não são associadas por coincidência de e-mail. A integração Microsoft está limitada ao tenant configurado.
+
+O envio externo está adiado. Resend e Brevo são exercitados com transportes simulados. A caixa Mailpit serve para testes locais. Não publique o Compose de desenvolvimento.
 
 ## Configuração independente
 

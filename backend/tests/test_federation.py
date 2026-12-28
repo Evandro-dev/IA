@@ -8,12 +8,45 @@ from authlib.common.errors import AuthlibBaseError
 from joserfc import jwt
 from joserfc.errors import JoseError
 from joserfc.jwk import RSAKey
+from pydantic import SecretStr
 
-from app.infra.oidc import Provider, subject
+from app.config import Settings
+from app.infra.oidc import Provider, configured, subject
 from tests.test_platform import PlatformFixture
 
 
 class OidcClaims(unittest.TestCase):
+    def test_provider_isolation_and_callback_origins(self):
+        origin = "https://localhost:8443"
+        app = Settings(
+            work_mode="development",
+            public_origin=origin,
+            origins=[origin],
+            google_client_id="sample",
+            google_client_secret=SecretStr("sample-secret"),
+            github_client_id="sample",
+            github_client_secret=SecretStr("sample-secret"),
+            microsoft_client_id="sample",
+            microsoft_client_secret=SecretStr("sample-secret"),
+            microsoft_tenant=str(uuid4()),
+        )
+        enabled = configured(app)
+        self.assertEqual(set(enabled), {"google", "github", "microsoft"})
+        for key, item in enabled.items():
+            route = "oauth" if key == "github" else "oidc"
+            self.assertEqual(item.callback, f"{origin}/api/v1/auth/{route}/{key}/callback")
+            self.assertNotIn("sample-secret", repr(item))
+        self.assertEqual(configured(app.model_copy(update={"work_mode": "test"})), {})
+        with self.assertRaises(ValueError):
+            Settings(public_origin=origin, origins=[origin], google_client_id="sample")
+        with self.assertRaises(ValueError):
+            Settings(
+                public_origin="http://localhost",
+                origins=["http://localhost"],
+                github_client_id="sample",
+                github_client_secret=SecretStr("sample-secret"),
+            )
+
     def test_signed_id_token(self):
         p = Provider(
             "google", "https://accounts.google.com", "test", "fixture", "https://localhost/callback"

@@ -97,7 +97,7 @@ async def authorization(p: Provider, state: str, verifier: str, nonce: str, fres
             state=state,
             code_verifier=verifier,
             nonce=nonce,
-            prompt="login" if fresh else "select_account",
+            prompt="login" if fresh and p.name == "microsoft" else "select_account",
             **({"max_age": "0"} if fresh else {}),
         )[0]
 

@@ -5,12 +5,12 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from pydantic import Field, SecretStr, StrictBool
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.domain.contracts import Fault
 from app.domain.identity import ProfileInput, Strict, address
-from app.infra.identity_models import ExternalIdentity, PendingSignup
+from app.infra.identity_models import Challenge, ExternalIdentity, Outbox, PendingSignup
 from app.infra.models import Email
 from app.infra.resources import Runtime
 from app.services.mail_service import MailService
@@ -139,6 +139,13 @@ async def confirm(rt: Runtime, proof: tuple[str, str], browser: str, request_id:
                         issuer=pending.issuer,
                         subject=pending.subject,
                     )
+                )
+            # Keep the enrollment's mail and challenges attributable after an email change.
+            for record in (Challenge, Outbox):
+                await db.execute(
+                    update(record)
+                    .where(record.parent_id == pending.id, record.account_id.is_(None))
+                    .values(account_id=account.id)
                 )
             g.consumed_at = now
             g.completion_key = request_id

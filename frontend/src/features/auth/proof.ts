@@ -7,9 +7,7 @@ let value: { purpose: string; token: string } | null = null;
 const subscribers = new Set<() => void>();
 function read() {
   if (location.pathname !== '/verify' || !location.hash) return;
-  const match = location.hash.match(
-    /^#(reset|email|old|signup|recovery)\/([\w-]{40,64})$/,
-  );
+  const match = location.hash.match(/^#(reset|email|old|signup|recovery)\/([\w-]{40,64})$/);
   history.replaceState(history.state, '', '/verify');
   value = match?.[1] && match[2] ? { purpose: match[1], token: match[2] } : null;
   version++;

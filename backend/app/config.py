@@ -17,7 +17,9 @@ class Settings(BaseSettings):
     # Load only an explicitly scoped file. Never connect to a historical root DSN implicitly.
     model_config = SettingsConfigDict(
         env_file=ROOT / ".env",
-        secrets_dir=os.getenv("IA_SECRETS_DIR"),
+        secrets_dir=os.environ["IA_SECRETS_DIR"].split(os.pathsep)
+        if os.getenv("IA_SECRETS_DIR")
+        else None,
         extra="ignore",
         hide_input_in_errors=True,
     )
