@@ -1,16 +1,16 @@
 from datetime import UTC, datetime
-from typing import Literal
 
 from fastapi import APIRouter, Request, Response
-from pydantic import Field, SecretStr
 
 from app.api.auth import source
 from app.auth import throttle
 from app.core.dependencies import RT
 from app.core.runtime import Runtime
-from app.domain.contracts import Fault
-from app.domain.identity import NewPassword, Strict
+from app.domain.exceptions import Fault
 from app.infra.oidc import configured
+from app.schemas.identity.base import NewPassword
+from app.schemas.identity.enrollment import Application, Completion
+from app.schemas.identity.registration import Destination, Proof, RecoveryRequest
 from app.services.identity import enrollment, recovery
 from app.services.identity.challenges import exchange
 from app.services.identity.limits import neutral_response
@@ -20,19 +20,6 @@ router = APIRouter(prefix="/auth", tags=["registration"])
 GRANT = "ia_grant"
 BROWSER = "ia_enrollment"
 NOTICE = {"message": "Se o endereço for elegível, enviaremos um link. Abra-o neste navegador."}
-
-
-class Destination(Strict):
-    email: str = Field(max_length=254)
-
-
-class RecoveryRequest(Destination):
-    alternate: bool = False
-
-
-class Proof(Strict):
-    purpose: Literal["reset", "email", "old", "signup", "recovery"]
-    token: SecretStr = Field(min_length=40, max_length=64)
 
 
 def proof(request: Request):
@@ -97,7 +84,7 @@ async def consume(body: Proof, rt: RT, request: Request, response: Response):
 
 
 @router.post("/registration/start", status_code=202)
-async def start(body: enrollment.Application, rt: RT, request: Request, response: Response):
+async def start(body: Application, rt: RT, request: Request, response: Response):
     enabled(rt, True)
     await throttle(rt, "start:" + source(request), 10)
     async with neutral_response("signup"):
@@ -126,7 +113,7 @@ async def forgot(body: RecoveryRequest, rt: RT, request: Request):
 
 
 @router.post("/registration/complete", status_code=201)
-async def create(body: enrollment.Completion, rt: RT, request: Request):
+async def create(body: Completion, rt: RT, request: Request):
     enabled(rt, True)
     await throttle(rt, "register:" + source(request), 10)
     await enrollment.confirm(rt, proof(request), request.cookies.get(BROWSER, ""), body.request_id)

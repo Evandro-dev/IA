@@ -7,10 +7,11 @@ from openai.types.responses import ResponseInputContentParam, ResponseInputParam
 
 from app.core.config import Settings
 from app.db.models import Conversation, Resource
-from app.domain.contracts import Fault, Turn
+from app.domain.exceptions import Fault
 from app.policies import decide_code_interpreter_policy, decide_web_search_policy
 from app.policies.ci import normalize_code_interpreter_policy
 from app.policies.search import normalize_web_search_policy
+from app.schemas.ai.responses import Turn
 from app.services.context import Context
 
 from .catalog import MODES

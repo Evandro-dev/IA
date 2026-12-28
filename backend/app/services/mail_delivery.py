@@ -5,7 +5,7 @@ from sqlalchemy import delete, func, select, update
 
 from app.core.runtime import Runtime
 from app.db.models import Attempt, Challenge, Outbox, PendingSignup
-from app.domain.contracts import Fault
+from app.domain.exceptions import Fault
 from app.infra.mail_simulation import Simulation
 from app.services.identity.challenges import issue
 

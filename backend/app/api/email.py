@@ -7,26 +7,19 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.auth import clear
-from app.api.registration import Destination, enabled
+from app.api.registration import enabled
 from app.auth import User, throttle
 from app.core.dependencies import RT
 from app.db.models import Audit, Challenge, Email, RecoveryEmail, Session
-from app.domain.contracts import Fault
-from app.domain.identity import Strict, address
+from app.domain.exceptions import Fault
+from app.domain.identity import address
+from app.schemas.identity.email import Change, Confirm
 from app.services.identity.challenges import grant, invalid
 from app.services.identity.limits import allowed
 from app.services.identity.sessions import digest, locked, require_recent
 from app.services.mail_service import MailService
 
 router = APIRouter(prefix="/me/email", tags=["account"])
-
-
-class Change(Destination):
-    proof_csrf: str | None = None
-
-
-class Confirm(Strict):
-    proof_csrf: str
 
 
 def validate_intent(intent: Challenge | None, proof: Challenge, target: str, *, authorized: bool):

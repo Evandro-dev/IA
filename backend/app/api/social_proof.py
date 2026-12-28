@@ -3,9 +3,9 @@
 from fastapi import Request, Response
 
 from app.core.runtime import Runtime
-from app.domain.contracts import Fault, missing
-from app.domain.identity import Strict
+from app.domain.exceptions import Fault, missing
 from app.infra import oidc
+from app.schemas.identity.base import Strict
 from app.services.identity.sessions import digest
 
 BIND = "__Host-ia_oidc"

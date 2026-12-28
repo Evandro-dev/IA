@@ -7,11 +7,8 @@ from sqlalchemy import select
 from app.auth import User
 from app.core.dependencies import RT
 from app.db.models import Conversation, Project, Resource, Task
-from app.domain.contracts import (
-    Fault,
-    Item,
-    Title,
-)
+from app.domain.exceptions import Fault
+from app.schemas.common import Item, Title
 from app.services.records import notice, owned
 
 router = APIRouter(tags=["projects"])

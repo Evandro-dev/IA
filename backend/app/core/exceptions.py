@@ -7,7 +7,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 
 from app.ai.gateway import upstream
-from app.domain.contracts import Fault
+from app.domain.exceptions import Fault
 
 
 def problem(status: int, code: str, message: str):

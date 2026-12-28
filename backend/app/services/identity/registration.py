@@ -4,7 +4,7 @@ from sqlalchemy import delete, update
 
 from app.core.runtime import Runtime
 from app.db.models import Acceptance, Account, Audit, Challenge, Email, Profile, Session
-from app.domain.identity import NewPassword, ProfileInput
+from app.schemas.identity.base import NewPassword, ProfileInput
 from app.services.mail_service import MailService
 
 from .challenges import grant, invalid, notify

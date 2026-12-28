@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.core.runtime import Runtime
 from app.db.models import Attempt, MailEvent, Outbox
-from app.domain.identity import Strict
+from app.schemas.identity.base import Strict
 
 from .mail_dispatch import circuit
 

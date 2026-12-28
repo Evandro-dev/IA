@@ -13,7 +13,8 @@ from app.ai.mock import simulated_events
 from app.auth import Principal
 from app.core.runtime import Runtime
 from app.db.models import Account, Conversation, Session
-from app.domain.contracts import Fault, Turn
+from app.domain.exceptions import Fault
+from app.schemas.ai.responses import Turn
 from app.services.identity.sessions import active, unauthorized
 
 from .runs import begin, clear_reference, finish, record_response, reserve_call

@@ -1,9 +1,8 @@
 from datetime import UTC, datetime, timedelta
-from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Response
-from pydantic import Field, SecretStr, StrictBool, field_validator
+from pydantic import SecretStr
 from sqlalchemy import delete
 
 from app.api.auth import cookie
@@ -11,8 +10,9 @@ from app.auth import User, throttle
 from app.core.dependencies import RT
 from app.core.runtime import Runtime
 from app.db.models import Account, Audit, Email, Profile, Session
-from app.domain.contracts import Fault, Identity
-from app.domain.identity import NewPassword, ProfileInput, Strict
+from app.domain.exceptions import Fault
+from app.schemas.identity.account import ChangePassword, EditProfile, Reauth, UsernameChange
+from app.schemas.identity.auth import Identity
 from app.services.identity.challenges import notify
 from app.services.identity.credentials import encode, matches
 from app.services.identity.names import rename
@@ -26,35 +26,10 @@ from app.services.identity.sessions import (
 router = APIRouter(tags=["account"])
 
 
-class EditProfile(ProfileInput):
-    version: int = Field(ge=0)
-
-
-class Reauth(Strict):
-    password: SecretStr = Field(min_length=1, max_length=256)
-    purpose: Literal["sessions", "email", "identity", "username", "recovery", "deletion"]
-
-
-class UsernameChange(Strict):
-    username: str = Field(min_length=3, max_length=20)
-    confirm: StrictBool
-
-    @field_validator("confirm")
-    @classmethod
-    def confirmed(cls, value: bool):
-        if not value:
-            raise ValueError("Confirme a mudança do nome de usuário.")
-        return value
-
-
 @router.patch("/me/username")
 async def update_username(rt: RT, user: User, body: UsernameChange) -> Identity:
     await throttle(rt, "username:" + str(user.id), 5, 300)
     return await rename(rt, user.id, user.session, body.username)
-
-
-class ChangePassword(NewPassword):
-    current: SecretStr = Field(min_length=1, max_length=256)
 
 
 async def details(db, owner: UUID):

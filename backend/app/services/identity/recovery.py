@@ -7,7 +7,7 @@ from sqlalchemy import delete, select
 
 from app.core.runtime import Runtime
 from app.db.models import Account, Audit, Email, RecoveryEmail, Session
-from app.domain.contracts import Fault
+from app.domain.exceptions import Fault
 from app.domain.identity import address
 from app.services.mail_service import MailService
 

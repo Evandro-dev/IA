@@ -7,7 +7,9 @@ from sqlalchemy import select
 
 from app.auth import Principal
 from app.db.models import Account, Session
-from app.domain.contracts import Fault, FirstTurn, Identity, Login
+from app.domain.exceptions import Fault
+from app.schemas.ai.responses import FirstTurn
+from app.schemas.identity.auth import Identity, Login
 from app.services.identity.credentials import hasher, validate
 from app.services.stream import start_stream
 from tests.test_platform import PlatformFixture

@@ -3,10 +3,10 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, ConfigDict, Field
 
 from app.policies.ci import normalize_code_interpreter_policy
 from app.policies.search import normalize_web_search_policy
+from app.schemas.admin.policies import PolicyFeedbackBody, PolicyPreviewBody
 
 from ..policies import (
     decide_code_interpreter_policy,
@@ -18,22 +18,6 @@ from ..policies import (
 from ..policies.modeling.learning import VALID_POLICY_LABELS, record_policy_feedback
 
 router = APIRouter(prefix="/admin/policies", tags=["ai-policy"])
-
-
-class PolicyPreviewBody(BaseModel):
-    model_config = ConfigDict(str_max_length=4000, extra="forbid")
-    kind: Literal["web", "ci"] = Field(description="Policy family to evaluate locally.")
-    input: str | None = Field(default=None, description="Current user text.")
-    context: str | None = Field(default=None, description="Short recent context for policy only.")
-    attachment_hints: list[dict[str, Any]] | None = Field(default=None)
-    previous_container_id: str | None = Field(default=None)
-
-
-class PolicyFeedbackBody(BaseModel):
-    model_config = ConfigDict(str_max_length=4000, extra="forbid")
-    kind: Literal["web", "ci"]
-    label: str
-    input: str
 
 
 def _prediction_payload(kind: str, text: str | None) -> dict[str, Any]:

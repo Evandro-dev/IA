@@ -17,9 +17,11 @@ from app.ai.catalog import ASTRA
 from app.auth import Principal, hasher, throttle
 from app.core.config import Settings
 from app.db.models import Account, Resource, Run, Session
-from app.domain.contracts import Fault, Identity, Turn
+from app.domain.exceptions import Fault
 from app.domain.files import validate_header
 from app.main import create_app
+from app.schemas.ai.responses import Turn
+from app.schemas.identity.auth import Identity
 from app.services.stream import start_stream
 from app.worker import claim, process
 

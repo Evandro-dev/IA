@@ -1,18 +1,14 @@
 from fastapi import APIRouter, Request
-from pydantic import Field
 
-from app.api.registration import GRANT, Destination, enabled
+from app.api.registration import GRANT, enabled
 from app.auth import User, throttle
 from app.core.dependencies import RT
 from app.db.models import RecoveryEmail
-from app.domain.identity import Strict
+from app.schemas.identity.recovery import RecoveryProof
+from app.schemas.identity.registration import Destination
 from app.services.identity.recovery import change_contact, request_contact
 
 router = APIRouter(prefix="/me/recovery", tags=["account"])
-
-
-class RecoveryProof(Strict):
-    proof_csrf: str = Field(min_length=40, max_length=64)
 
 
 @router.get("")

@@ -14,8 +14,10 @@ from app.api.streaming import ManagedStream
 from app.auth import User, throttle
 from app.core.dependencies import RT
 from app.db.models import Project, Resource
-from app.domain.contracts import Fault, FileView, Input, missing
+from app.domain.exceptions import Fault, missing
 from app.domain.files import validate_header
+from app.schemas.workspace.files import FileView
+from app.schemas.workspace.retention import Keep
 from app.services import storage, storage_report
 from app.services.identity.sessions import locked
 from app.services.records import enqueue_cleanup, idle, notice, owned, visible_resources
@@ -173,10 +175,6 @@ async def discard(rt: RT, user: User, id: UUID):
             await idle(db, item.conversation_id)
         enqueue_cleanup(db, item)
     return {"status": "queued"}
-
-
-class Keep(Input):
-    project_id: UUID | None = None
 
 
 @router.post("/{id}/keep", status_code=201)

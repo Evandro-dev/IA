@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.db.models import Conversation, Memory, Project, Run, Summary
-from app.domain.contracts import Fault
+from app.domain.exceptions import Fault
 from app.services.records import idle, owned
 
 

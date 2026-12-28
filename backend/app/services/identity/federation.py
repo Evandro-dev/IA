@@ -7,9 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.runtime import Runtime
 from app.db.models import Account, Audit, Email, ExternalIdentity, Session
-from app.domain.contracts import Fault, missing
-from app.domain.identity import ProfileInput, address
+from app.domain.exceptions import Fault, missing
+from app.domain.identity import address
 from app.infra.oidc import Provider
+from app.schemas.identity.base import ProfileInput
 
 from .challenges import notify
 from .names import social_username

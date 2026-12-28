@@ -7,7 +7,7 @@ from sqlalchemy import delete, select, text, update
 
 from app.core.runtime import Runtime
 from app.db.models import Account, AccountDeletion, Audit, Challenge, Outbox, Run, Session, Task
-from app.domain.contracts import Fault
+from app.domain.exceptions import Fault
 
 from .challenges import notify
 from .sessions import locked, require_recent, unauthorized

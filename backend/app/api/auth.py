@@ -9,8 +9,9 @@ from app.auth import COOKIE, User, principal, session_cookie, throttle
 from app.core.dependencies import RT
 from app.core.runtime import Runtime
 from app.db.models import Account, Audit, Email, Session
-from app.domain.contracts import Fault, Identity, Login
+from app.domain.exceptions import Fault
 from app.domain.identity import address
+from app.schemas.identity.auth import Identity, Login
 from app.services.identity.credentials import matches, upgraded_hash
 from app.services.identity.sessions import digest, issue, unauthorized
 

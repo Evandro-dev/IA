@@ -9,13 +9,8 @@ from app.ai.files import create_thread
 from app.auth import User
 from app.core.dependencies import RT
 from app.db.models import Conversation, Message, Project, Resource, Run
-from app.domain.contracts import (
-    ChatView,
-    EditChat,
-    Item,
-    MessageView,
-    NewConversation,
-)
+from app.schemas.common import Item
+from app.schemas.workspace.conversations import ChatView, EditChat, MessageView, NewConversation
 from app.services.memory import invalidate, matches
 from app.services.records import notice, owned, purge
 
@@ -138,7 +133,7 @@ async def history(
                 select(Message).where(Message.id == before, Message.conversation_id == id)
             )
             if not last:
-                from app.domain.contracts import missing
+                from app.domain.exceptions import missing
 
                 raise missing()
             query = query.where(

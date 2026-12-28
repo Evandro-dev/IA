@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.runtime import Runtime
 from app.db.models import Audit
-from app.domain.contracts import Fault
+from app.domain.exceptions import Fault
 
 from .sessions import identity, locked, require_recent
 

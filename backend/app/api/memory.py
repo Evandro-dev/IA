@@ -3,23 +3,18 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Path
-from pydantic import Field
 from sqlalchemy import select
 
 from app.auth import User
 from app.core.dependencies import RT
 from app.db.models import Account, Memory
-from app.domain.contracts import Fault, Input
+from app.domain.exceptions import Fault
+from app.schemas.workspace.memory import Note
 from app.services.memory import scope
 from app.services.records import notice
 
 router = APIRouter(tags=["memory"])
 Key = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,60}$")]
-
-
-class Note(Input):
-    text: str = Field(min_length=1, max_length=2000)
-    version: int | None = Field(None, ge=0)
 
 
 @router.get("/memory")

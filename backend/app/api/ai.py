@@ -8,7 +8,8 @@ from app.api.streaming import ManagedStream
 from app.auth import User, throttle
 from app.core.dependencies import RT
 from app.db.models import Conversation, Run
-from app.domain.contracts import FirstTurn, Turn, missing
+from app.domain.exceptions import missing
+from app.schemas.ai.responses import FirstTurn, Turn
 from app.services.stream import start_stream
 
 router = APIRouter(tags=["ai"])

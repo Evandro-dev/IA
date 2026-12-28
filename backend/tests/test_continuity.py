@@ -463,7 +463,8 @@ class Continuity(PlatformFixture):
 
     async def test_delete_during_stream(self):
         from app.auth import Principal
-        from app.domain.contracts import FirstTurn, Identity
+        from app.schemas.ai.responses import FirstTurn
+        from app.schemas.identity.auth import Identity
         from app.services.stream import start_stream
 
         async with self.rt.db() as db:
@@ -496,7 +497,7 @@ class Continuity(PlatformFixture):
             self.assertIsNone(await db.get(Resource, UUID(f)))
 
     async def test_reject_unsafe_library_transfer_before_provider(self):
-        from app.domain.contracts import Fault
+        from app.domain.exceptions import Fault
         from app.services.transfers import prepare
 
         f = await self.upload()

@@ -25,6 +25,7 @@ from app.api import (
     tasks,
 )
 from app.api.auth import router as auth
+from app.api.openapi import OrionAPI
 from app.auth import require_admin
 from app.core import exceptions, middlewares
 from app.core.config import Settings, settings
@@ -41,7 +42,7 @@ def create_app(cfg: Settings = settings):
             application.state.runtime = rt
             yield
 
-    app = FastAPI(
+    app = OrionAPI(
         title="IA",
         version="1.0.0",
         lifespan=lifespan,

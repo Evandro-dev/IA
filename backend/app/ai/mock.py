@@ -5,7 +5,8 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 from app.db.models import Resource
-from app.domain.contracts import Fault, Turn
+from app.domain.exceptions import Fault
+from app.schemas.ai.responses import Turn
 from app.services.context import Context
 
 

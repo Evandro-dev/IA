@@ -3,13 +3,10 @@ from fastapi import APIRouter
 from app.auth import User
 from app.core.dependencies import RT
 from app.db.models import Account, Audit
-from app.domain.contracts import Input, Mode, missing
+from app.domain.exceptions import missing
+from app.schemas.identity.preferences import Preferences
 
 router = APIRouter(tags=["preferences"])
-
-
-class Preferences(Input):
-    mode: Mode = "auto"
 
 
 @router.get("/settings")

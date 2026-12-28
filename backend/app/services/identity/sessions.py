@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.db.models import Account, Audit, Email, Profile, Session
-from app.domain.contracts import Fault, Identity
+from app.domain.exceptions import Fault
+from app.schemas.identity.auth import Identity
 from app.services.mail_service import MailService
 
 

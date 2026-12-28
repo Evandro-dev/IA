@@ -4,7 +4,7 @@ from typing import Literal
 
 from app.auth import throttle
 from app.core.runtime import Runtime
-from app.domain.contracts import Fault
+from app.domain.exceptions import Fault
 
 from .sessions import digest
 

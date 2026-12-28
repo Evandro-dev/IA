@@ -6,7 +6,8 @@ from getpass import getpass
 from app.core.config import settings
 from app.core.runtime import resources
 from app.db.models import Account
-from app.domain.contracts import Fault, Login
+from app.domain.exceptions import Fault
+from app.schemas.identity.auth import Login
 from app.services.identity.credentials import encode
 
 

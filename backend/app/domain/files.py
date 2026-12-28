@@ -1,7 +1,7 @@
 import re
 from pathlib import PurePath
 
-from .contracts import Fault
+from .exceptions import Fault
 from .formats import SUPPORTED_FORMATS, validate_mime_type_for_purpose
 
 SIGNATURES = {

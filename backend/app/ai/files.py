@@ -8,7 +8,7 @@ from openai import AsyncOpenAI, NotFoundError, OpenAIError
 from starlette.datastructures import UploadFile
 
 from app.db.models import Resource
-from app.domain.contracts import Fault
+from app.domain.exceptions import Fault
 
 PART = 8 * 1024**2
 TTL = 86400

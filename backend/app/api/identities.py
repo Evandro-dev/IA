@@ -1,6 +1,5 @@
 import json
 import secrets
-from typing import Literal
 from uuid import UUID
 
 from authlib.common.errors import AuthlibBaseError
@@ -24,33 +23,16 @@ from app.auth import COOKIE, User, principal, throttle
 from app.core.dependencies import RT
 from app.core.runtime import Runtime
 from app.db.models import Account, ExternalIdentity, Session
-from app.domain.contracts import Fault, Identity, missing
-from app.domain.identity import Strict
+from app.domain.exceptions import Fault, missing
 from app.infra import oidc
+from app.schemas.identity.auth import Identity
+from app.schemas.identity.identities import Completion, Start
 from app.services.identity import federation
 from app.services.identity.deletion import cancel_locked
 from app.services.identity.registration import VERSION
 from app.services.identity.sessions import digest, locked, lookup, require_recent
 
 router = APIRouter(tags=["identity"])
-
-
-class Start(Strict):
-    action: Literal[
-        "login",
-        "link",
-        "register",
-        "reauthenticate",
-        "verify_deletion",
-        "cancel_deletion",
-        "verify_username",
-        "verify_sessions",
-    ]
-    accepted_version: str | None = None
-
-
-class Completion(Strict):
-    mode: Literal["access", "confirm", "verify_username", "verify_sessions"] = "confirm"
 
 
 PURPOSE = {

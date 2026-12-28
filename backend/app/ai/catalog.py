@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
-from app.domain.contracts import Mode
+from app.domain.types import Mode
 
 
 @dataclass(frozen=True)

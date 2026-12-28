@@ -4,14 +4,15 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from pydantic import Field, SecretStr, StrictBool
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.runtime import Runtime
 from app.db.models import Challenge, Email, ExternalIdentity, Outbox, PendingSignup
-from app.domain.contracts import Fault
-from app.domain.identity import ProfileInput, Strict, address
+from app.domain.exceptions import Fault
+from app.domain.identity import address
+from app.schemas.identity.base import ProfileInput
+from app.schemas.identity.enrollment import Application
 from app.services.mail_service import MailService
 
 from .challenges import grant, invalid
@@ -20,19 +21,6 @@ from .limits import allowed
 from .names import generated
 from .registration import VERSION, create_account
 from .sessions import digest
-
-
-class Application(Strict):
-    full_name: str = Field(min_length=1, max_length=120)
-    email: str = Field(max_length=254)
-    accept_terms: StrictBool
-    read_privacy: StrictBool
-    version: str = Field(max_length=128)
-    password: SecretStr = Field(min_length=1, max_length=256)
-
-
-class Completion(Strict):
-    request_id: UUID
 
 
 def check_documents(data: Application):

@@ -8,7 +8,9 @@ from app.ai import containers
 from app.auth import User, throttle
 from app.core.dependencies import RT
 from app.db.models import Conversation, Resource
-from app.domain.contracts import Fault, FileView, Title, missing
+from app.domain.exceptions import Fault, missing
+from app.schemas.common import Title
+from app.schemas.workspace.files import FileView
 from app.services.records import enqueue_cleanup, idle, notice, owned, visible_resources
 from app.services.transfers import prepare
 

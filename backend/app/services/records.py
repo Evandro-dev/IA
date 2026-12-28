@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import Owned
 from app.db.models import Audit, Conversation, Resource, Run, Task
-from app.domain.contracts import Fault, missing
+from app.domain.exceptions import Fault, missing
 
 
 async def owned[T: Owned](

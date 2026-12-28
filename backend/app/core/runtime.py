@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.db.session import create_database
-from app.domain.contracts import Fault, unavailable
+from app.domain.exceptions import Fault, unavailable
 from app.infra.github import GithubOAuth
 from app.infra.oidc import configured
 from app.infra.redis import create_cache
