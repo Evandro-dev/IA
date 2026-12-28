@@ -3,6 +3,7 @@ from uuid import UUID
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.contracts import Fault, missing
 from app.infra.identity_models import ExternalIdentity
@@ -18,21 +19,26 @@ def conflict():
     return Fault(409, "method", "Método de acesso indisponível. Confira os vínculos da conta.")
 
 
-async def link(rt: Runtime, owner: UUID, sid: UUID, p: Provider, subject: str):
+async def attach(db: AsyncSession, a: Account, p: Provider, subject: str):
+    # Both callers hold the account lock and have just verified the local identity.
     try:
-        async with rt.db.begin() as db:
-            a, s = await locked(db, rt.cfg, owner, sid)
-            require_recent(s, "identity")
-            s.reauth_until = None
-            ext = ExternalIdentity(
-                account_id=a.id, provider=p.name, issuer=p.issuer, subject=subject
-            )
-            db.add(ext)
-            await db.flush()
-            db.add(Audit(owner=a.id, target=ext.id, event="identity.linked"))
-            await notify(db, a, "identity_linked")
+        ext = ExternalIdentity(
+            account_id=a.id, provider=p.name, issuer=p.issuer, subject=subject
+        )
+        db.add(ext)
+        await db.flush()
+        db.add(Audit(owner=a.id, target=ext.id, event="identity.linked"))
+        await notify(db, a, "identity_linked")
     except IntegrityError:
         raise conflict() from None
+
+
+async def link(rt: Runtime, owner: UUID, sid: UUID, p: Provider, subject: str):
+    async with rt.db.begin() as db:
+        a, s = await locked(db, rt.cfg, owner, sid)
+        require_recent(s, "identity")
+        s.reauth_until = None
+        await attach(db, a, p, subject)
 
 
 async def unlink(rt: Runtime, owner: UUID, sid: UUID, key: UUID):
@@ -71,7 +77,7 @@ async def login(rt: Runtime, p: Provider, subject: str, agent: str):
         )
         owner = await db.scalar(query.with_only_columns(ExternalIdentity.account_id))
         if not owner:
-            raise unauthorized()
+            return None
         a = await db.get(Account, owner, with_for_update=True)
         ext = await db.scalar(query.with_for_update())
         if not a or not ext or ext.account_id != a.id or a.status != "active":

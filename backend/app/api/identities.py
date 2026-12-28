@@ -10,10 +10,14 @@ from joserfc.errors import JoseError
 from sqlalchemy import select
 from starlette.responses import RedirectResponse
 
-from app.api.auth import cookie, source
+from app.api.auth import cookie, source, verify_login, locked_login
+from app.api.social_proof import (
+    BIND, FirstAccess, Pending, clear_binding, consume_first_access, denied, finish,
+    first_access_key, offer_first_access, provider, state_key
+)
 from app.api.registration import NOTICE, bind_browser
 from app.auth import COOKIE, User, principal, throttle
-from app.domain.contracts import Fault, Identity, missing
+from app.domain.contracts import Fault, Identity, Login, missing
 from app.domain.identity import Strict
 from app.infra import oidc
 from app.infra.identity_models import ExternalIdentity
@@ -22,31 +26,13 @@ from app.infra.resources import RT, Runtime
 from app.services.identity import enrollment, federation
 from app.services.identity.deletion import cancel_locked
 from app.services.identity.limits import neutral_response
-from app.services.identity.sessions import digest, locked, lookup, require_recent
+from app.services.identity.sessions import digest, issue, locked, lookup, require_recent
 
 router = APIRouter(tags=["identity"])
-BIND = "__Host-ia_oidc"
-
-
 class Start(Strict):
     action: Literal[
         "login", "link", "register", "reauthenticate", "verify_deletion", "cancel_deletion"
     ]
-
-
-def provider(rt: Runtime, name: str):
-    if name == "github":
-        if not rt.github or (rt.cfg.work_mode == "test") != (rt.github.transport is not None):
-            raise missing()
-        return rt.github.provider
-    p = oidc.configured(rt.cfg).get(name)
-    if not p:
-        raise missing()
-    return p
-
-
-def state_key(name: str, browser: str, state: str):
-    return "ia:v1:oidc:" + digest(name + "." + browser + "." + state)
 
 
 async def signed_in(request: Request, rt: Runtime):
@@ -55,14 +41,6 @@ async def signed_in(request: Request, rt: Runtime):
         return False
     async with rt.db() as db:
         return await db.scalar(lookup(rt.cfg).where(Session.digest == digest(token))) is not None
-
-
-def denied():
-    return Fault(
-        403,
-        "identity",
-        "Não foi possível confirmar a operação. Recomece pelo seu método de acesso.",
-    )
 
 
 @router.get("/me/identities")
@@ -177,19 +155,11 @@ async def callback(
     pending = secrets.token_urlsafe(32)
     await rt.redis.set(
         state_key("finish", pending, ""),
-        json.dumps(
-            {
-                "action": tx["action"],
-                "name": name,
-                "sid": tx["sid"],
-                "sub": sub,
-                "issuer": p.issuer,
-                "client": p.client_id,
-            }
-        ),
+        Pending(action=tx["action"],name=name,sid=tx["sid"],sub=sub,issuer=p.issuer,client=p.client_id).model_dump_json(),
         ex=90,
     )
     destination = {
+        "login": "/login#provider-login",
         "register": "/register#provider-signup",
         "verify_deletion": "/login#deletion-confirm",
         "cancel_deletion": "/login#cancel-confirm",

@@ -1,9 +1,11 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Request, Response, Security
+from typing import Annotated
 from sqlalchemy import delete, func, select
 
-from app.auth import COOKIE, User, throttle
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.auth import COOKIE, User, principal, session_cookie, throttle
 from app.domain.contracts import Fault, Identity, Login
 from app.domain.identity import address
 from app.infra.models import Account, Audit, Email, Session
@@ -52,8 +54,7 @@ def login_query(payload: Login):
     return key, query
 
 
-@router.post("/login")
-async def login(payload: Login, request: Request, response: Response, rt: RT) -> Identity:
+async def verify_login(payload: Login, request: Request, rt: Runtime):
     await throttle(rt, "login:" + source(request), 10)
     key, query = login_query(payload)
     failures = "ia:v1:login:failed:" + digest(key)
@@ -66,17 +67,28 @@ async def login(payload: Login, request: Request, response: Response, rt: RT) ->
             await pipe.incr(failures).expire(failures, 900, nx=True).execute()
         raise unauthorized()
     replacement = await upgraded_hash(snapshot, payload.password.get_secret_value())
+    return snapshot, replacement
+
+
+async def locked_login(db: AsyncSession, snapshot: Account, replacement: str | None):
+    a = await db.get(Account, snapshot.id, with_for_update=True)
+    if (
+        not a
+        or a.status != "active"
+        or a.security_version != snapshot.security_version
+        or a.password_hash != snapshot.password_hash
+    ):
+        raise unauthorized()
+    if replacement:
+        a.password_hash = replacement
+    return a
+
+
+@router.post("/login")
+async def login(payload: Login, request: Request, response: Response, rt: RT) -> Identity:
+    snapshot, replacement = await verify_login(payload, request, rt)
     async with rt.db.begin() as db:
-        a = await db.get(Account, snapshot.id, with_for_update=True)
-        if (
-            not a
-            or a.status != "active"
-            or a.security_version != snapshot.security_version
-            or a.password_hash != snapshot.password_hash
-        ):
-            raise unauthorized()
-        if replacement:
-            a.password_hash = replacement
+        a = await locked_login(db, snapshot, replacement)
         view, token = await issue(
             db, rt.cfg, a, request.headers.get("user-agent", ""), request.cookies.get(COOKIE)
         )
@@ -85,8 +97,12 @@ async def login(payload: Login, request: Request, response: Response, rt: RT) ->
 
 
 @router.get("/session")
-async def current(user: User) -> Identity:
-    return user.identity
+async def current(
+    request: Request, rt: RT, token: Annotated[str | None, Security(session_cookie)], optional: bool = False
+) -> Identity | None:
+    if optional and not token:
+        return None
+    return (await principal(request, rt, token)).identity
 
 
 @router.delete("/session", status_code=204)
