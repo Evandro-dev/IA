@@ -14,6 +14,14 @@ from app.config import Settings
 
 
 @dataclass(frozen=True)
+class ProviderProfile:
+    subject: str
+    name: str | None = None
+    email: str | None = None
+    email_verified: bool = False
+
+
+@dataclass(frozen=True)
 class Provider:
     name: str
     issuer: str
@@ -80,7 +88,7 @@ def oauth(p: Provider):
     return AsyncOAuth2Client(
         client_id=p.client_id,
         client_secret=p.secret,
-        scope="openid",
+        scope="openid profile email",
         redirect_uri=p.callback,
         token_endpoint_auth_method="client_secret_post",
         code_challenge_method="S256",
@@ -102,7 +110,7 @@ async def authorization(p: Provider, state: str, verifier: str, nonce: str, fres
         )[0]
 
 
-def subject(p: Provider, nonce: str, tokens, keys):
+def subject(p: Provider, nonce: str, tokens, keys) -> ProviderProfile:
     data = jwt.decode(tokens["id_token"], KeySet.import_key_set(keys), algorithms=["RS256"])
     claims = CodeIDToken(
         data.claims,
@@ -119,10 +127,25 @@ def subject(p: Provider, nonce: str, tokens, keys):
         raise ValueError("identity")
     if p.name == "microsoft" and claims.get("tid") != p.issuer.split("/")[3]:
         raise ValueError("tenant")
-    return sub
+    name = claims.get("name")
+    email = claims.get("email")
+    verified = claims.get("email_verified") is True
+    if not isinstance(name, str) or not name.strip():
+        name = claims.get("preferred_username")
+    if not isinstance(name, str) or not name.strip():
+        name = None
+    if not isinstance(email, str) or "@" not in email:
+        email = None
+        verified = False
+    return ProviderProfile(
+        subject=sub,
+        name=name.strip()[:120] if name else None,
+        email=email.strip()[:254] if email else None,
+        email_verified=verified,
+    )
 
 
-async def resolve(p: Provider, code: str, verifier: str, nonce: str):
+async def resolve(p: Provider, code: str, verifier: str, nonce: str) -> ProviderProfile:
     doc = await metadata(p)
     async with oauth(p) as client:
         tokens = await client.fetch_token(

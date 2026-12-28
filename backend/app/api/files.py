@@ -97,7 +97,7 @@ async def store(file: UploadFile, user: User, rt: RT) -> FileView:
             db.add(item)
             await db.flush()
             notice(db, item, "file.created")
-    except Exception, asyncio.CancelledError:
+    except (Exception, asyncio.CancelledError):
         with suppress(OpenAIError):
             await asyncio.shield(delete_remote(rt.ai, item))
         raise

@@ -144,7 +144,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except ValueError, OSError, RuntimeError, subprocess.CalledProcessError, KeyError:
+    except (ValueError, OSError, RuntimeError, subprocess.CalledProcessError, KeyError):
         raise SystemExit(
             "Configuração não confirmada. Verifique o perfil HTTPS, o registro e os arquivos privados. Não há troca automática de credenciais."
         ) from None

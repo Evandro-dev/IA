@@ -6,13 +6,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.contracts import Fault, missing
-from app.infra.identity_models import ExternalIdentity
-from app.infra.models import Account, Audit, Session
+from app.domain.identity import ProfileInput, address
+from app.infra.identity_models import Acceptance, ExternalIdentity
+from app.infra.models import Account, Audit, Email, Profile, Session
 from app.infra.oidc import Provider
 from app.infra.resources import Runtime
 
 from .challenges import notify
-from .sessions import identity, issue, locked, require_recent, rotate, unauthorized
+from .names import generated
+from .registration import DOCUMENTS, VERSION
+from .sessions import digest, identity, issue, locked, require_recent, rotate, unauthorized
 
 
 def conflict():
@@ -84,6 +87,88 @@ async def login(rt: Runtime, p: Provider, subject: str, agent: str):
             raise unauthorized()
         ext.last_used_at = datetime.now(UTC)
         return await issue(db, rt.cfg, a, agent, None, p.name)
+
+
+async def register(
+    rt: Runtime,
+    p: Provider,
+    subject: str,
+    full_name: str,
+    email_value: str,
+    accept_terms: bool,
+    read_privacy: bool,
+    version: str,
+    agent: str,
+):
+    """Create a first social account only from a verified provider email and explicit consent."""
+    if version != VERSION or not accept_terms or not read_privacy:
+        raise Fault(422, "documents", "Confira e aceite os documentos do piloto local.")
+    try:
+        profile = ProfileInput(full_name=full_name)
+        target = address(email_value)
+    except (ValueError, Fault):
+        raise Fault(422, "profile", "Confira seu nome e e-mail.") from None
+    now = datetime.now(UTC)
+    try:
+        async with rt.db.begin() as db:
+            exists = await db.scalar(
+                select(Email.account_id).where(Email.comparison_key == target.lower())
+            )
+            if exists:
+                raise Fault(
+                    409,
+                    "existing_account",
+                    "Já existe uma conta com este e-mail. Entre nela primeiro e vincule o provedor nas configurações de segurança.",
+                )
+            account = Account(
+                username=generated(),
+                password_hash=None,
+                password_policy="nfc",
+                password_changed_at=None,
+            )
+            db.add(account)
+            await db.flush()
+            db.add(
+                Profile(
+                    account_id=account.id,
+                    **profile.model_dump(include=set(ProfileInput.model_fields)),
+                )
+            )
+            db.add(
+                Email(
+                    account_id=account.id,
+                    address=target,
+                    comparison_key=target.lower(),
+                    verified_at=now,
+                )
+            )
+            external = ExternalIdentity(
+                account_id=account.id,
+                provider=p.name,
+                issuer=p.issuer,
+                subject=subject,
+            )
+            db.add(external)
+            db.add(Audit(owner=account.id, target=account.id, event="registered"))
+            for kind, document in DOCUMENTS.items():
+                db.add(
+                    Acceptance(
+                        account_id=account.id,
+                        kind=kind,
+                        version=VERSION,
+                        document_digest=digest(document),
+                        action="accept" if kind == "terms" else "acknowledge",
+                    )
+                )
+            await db.flush()
+            view, token = await issue(db, rt.cfg, account, agent, None, p.name)
+            return view, token
+    except IntegrityError:
+        raise Fault(
+            409,
+            "existing_account",
+            "Esta identidade ou este e-mail já está associado a uma conta. Entre na conta existente para vincular o provedor.",
+        ) from None
 
 
 async def reauthenticate(

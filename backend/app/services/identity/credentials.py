@@ -77,7 +77,7 @@ async def encode(password: str, confirmation: str):
 def verify(encoded: str, password: str):
     try:
         return hasher.verify(encoded, password)
-    except InvalidHashError, VerificationError:
+    except (InvalidHashError, VerificationError):
         return False
 
 

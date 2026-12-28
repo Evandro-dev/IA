@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import { change, get, explain, identity, type Session } from '@shared/api';
@@ -15,6 +15,12 @@ const labels: Record<string, string> = {
   microsoft: 'Microsoft',
 };
 const methods = z.array(z.object({ provider: z.string(), id: z.uuid() }));
+const firstAccess = z.object({
+  next: z.literal('first_access'),
+  provider: z.string(),
+  csrf: z.string(),
+});
+const providerCompletion = z.union([identity, firstAccess]);
 type Action = 'login' | 'register' | 'link' | 'cancel_deletion' | 'verify_deletion';
 const hosts: Record<string, string> = {
   github: 'github.com',
@@ -205,6 +211,8 @@ export function ProviderReturn({
   const cancel = hash === '#cancel-confirm';
   const verify = hash === '#deletion-confirm';
   const [busy, wait] = useState(false);
+  const autoStarted = useRef(false);
+  const automaticLogin = hash === '#provider-login' && !session;
   const [error, fail] = useState(
     failed || (verify && !session) || (cancel && session)
       ? 'O provedor não confirmou a operação.'
@@ -213,7 +221,7 @@ export function ProviderReturn({
   function close() {
     if (!busy) void go(session ? '/settings/security' : '/login', { replace: true });
   }
-  async function complete() {
+  const complete = useCallback(async () => {
     if (busy) return;
     wait(true);
     try {
@@ -222,8 +230,18 @@ export function ProviderReturn({
         void go('/login#reactivated', { replace: true });
         return;
       }
-      const s = await change('POST', '/auth/oidc/complete', session?.csrf ?? '', identity, {});
-      update(s);
+      const result = await change(
+        'POST',
+        '/auth/oidc/complete',
+        session?.csrf ?? '',
+        providerCompletion,
+        {},
+      );
+      if ('next' in result) {
+        void go('/register#provider-first-access:' + result.csrf, { replace: true });
+        return;
+      }
+      update(result);
       void go(
         verify ? '/settings/account#delete-confirmed' : session ? '/settings/security' : '/',
         { replace: true },
@@ -233,11 +251,23 @@ export function ProviderReturn({
     } finally {
       wait(false);
     }
-  }
+  }, [busy, cancel, go, session, update, verify]);
+  useEffect(() => {
+    if (automaticLogin && !autoStarted.current && !failed) {
+      autoStarted.current = true;
+      void complete();
+    }
+  }, [automaticLogin, failed, complete]);
+
   return (
-    <AuthDialog title="Confirmar acesso" close={close}>
+    <AuthDialog
+      title={automaticLogin ? 'Entrando com o provedor' : 'Confirmar acesso'}
+      close={close}
+    >
       {error ? (
         <p role="alert">{error}</p>
+      ) : automaticLogin ? (
+        <p role="status">Validando sua sessão com o provedor…</p>
       ) : (
         <button className={primary} disabled={busy} onClick={() => void complete()}>
           {cancel

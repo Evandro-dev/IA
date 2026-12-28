@@ -11,7 +11,7 @@ from joserfc.jwk import RSAKey
 from pydantic import SecretStr
 
 from app.config import PERSONAL_TENANT, Settings
-from app.infra.oidc import Provider, configured, subject
+from app.infra.oidc import Provider, ProviderProfile, configured, subject
 from tests.test_platform import PlatformFixture
 
 
@@ -85,7 +85,11 @@ class OidcClaims(unittest.TestCase):
             token = jwt.encode({"alg": "RS256", "kid": "test"}, claims, key)
             return subject(p, "nonce", {"id_token": token}, keys)
 
-        self.assertEqual(check(), "abc")
+        profile = check(name="Nome de Teste", email="teste@example.org", email_verified=True)
+        self.assertEqual(profile.subject, "abc")
+        self.assertEqual(profile.name, "Nome de Teste")
+        self.assertEqual(profile.email, "teste@example.org")
+        self.assertTrue(profile.email_verified)
         for bad in [
             {"iss": "https://other.invalid"},
             {"aud": "other"},
@@ -107,7 +111,7 @@ class OidcClaims(unittest.TestCase):
             "fixture",
             "https://localhost/callback",
         )
-        self.assertEqual(check(tid=tenant), "abc")
+        self.assertEqual(check(tid=tenant).subject, "abc")
         with self.assertRaises(ValueError):
             check(tid=str(uuid4()))
         p = original
@@ -157,22 +161,24 @@ class Federation(PlatformFixture):
                 return_value={"authorization_endpoint": "https://accounts.google.com/example"},
             )
         )
-        self.enterContext(patch("app.infra.oidc.resolve", return_value=uuid4().hex))
+        self.enterContext(patch("app.infra.oidc.resolve", return_value=ProviderProfile(subject=uuid4().hex)))
 
         async def external(action):
             res = await self.client.post("auth/oidc/google/start", json={"action": action})
             self.assertEqual(res.status_code, 200, res.text)
             params = parse_qs(urlsplit(res.json()["url"]).query)
-            self.assertEqual(params["scope"], ["openid"])
+            self.assertEqual(params["scope"], ["openid profile email"])
             self.assertEqual(params["code_challenge_method"], ["S256"])
             self.assertIn("nonce", params)
             path = "auth/oidc/google/callback?code=stub&state=" + params["state"][0]
             result = await self.client.get(path)
-            self.assertEqual(result.headers["location"], "/login#provider-confirm")
+            self.assertEqual(result.headers["location"], "/login#provider-login" if action == "login" else "/login#provider-confirm")
             self.assertIn("provider-error", (await self.client.get(path)).headers["location"])
             return await self.client.post("auth/oidc/complete", json={})
 
-        self.assertEqual((await external("login")).status_code, 401)
+        first = await external("login")
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json()["next"], "first_access")
         await self.login()
 
         async def recent():

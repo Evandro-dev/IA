@@ -8,11 +8,20 @@ from urllib.parse import urlencode
 import httpx2 as http
 from pydantic import BaseModel, StrictInt
 
-from .oidc import Provider
+from .oidc import Provider, ProviderProfile
 
 
 class User(BaseModel):
     id: StrictInt
+    name: str | None = None
+    login: str
+    email: str | None = None
+
+
+class UserEmail(BaseModel):
+    email: str
+    primary: bool
+    verified: bool
 
 
 @dataclass(frozen=True, repr=False)
@@ -37,6 +46,7 @@ class GithubOAuth:
                     "state": state,
                     "code_challenge": challenge,
                     "code_challenge_method": "S256",
+                    "scope": "read:user user:email",
                 }
             )
         )
@@ -67,13 +77,27 @@ class GithubOAuth:
                 or not data["access_token"]
             ):
                 raise ValueError("Autorização ausente.")
-            result = await client.get(
-                "https://api.github.com/user",
-                headers={"Authorization": "Bearer " + data["access_token"]},
-            )
+            headers = {
+                "Authorization": "Bearer " + data["access_token"],
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+            }
+            result = await client.get("https://api.github.com/user", headers=headers)
             result.raise_for_status()
             user = User.model_validate(result.json())
             if user.id <= 0:
                 raise ValueError("Sujeito ausente.")
-            # A verified Orion email is collected independently; no user:email scope needed.
-            return str(user.id)
+            emails = await client.get("https://api.github.com/user/emails", headers=headers)
+            emails.raise_for_status()
+            verified = [
+                item for item in (UserEmail.model_validate(v) for v in emails.json())
+                if item.primary and item.verified
+            ]
+            email = verified[0].email if verified else None
+            name = user.name or user.login
+            return ProviderProfile(
+                subject=str(user.id),
+                name=name[:120],
+                email=email,
+                email_verified=bool(email),
+            )

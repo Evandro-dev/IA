@@ -54,15 +54,24 @@ class SocialTests(PlatformFixture):
                 if self.challenge != challenge:
                     return http.Response(400)
                 return http.Response(200, json={"access_token": "simulated"})
-            self.assertEqual(req.url.path, "/user")
+            if req.url.path == "/user":
+                return http.Response(
+                    200,
+                    json={
+                        "id": self.key,
+                        "login": uuid4().hex,
+                        "name": "Teste Social",
+                        "email": self.public_email,
+                    },
+                )
+            self.assertEqual(req.url.path, "/user/emails")
             return http.Response(
                 200,
-                json={
-                    "id": self.key,
-                    "login": uuid4().hex,
-                    "email": self.public_email,
-                    "verified": False,
-                },
+                json=[
+                    {"email": self.email, "primary": True, "verified": True}
+                    if self.public_email
+                    else {"email": self.email, "primary": True, "verified": False}
+                ],
             )
 
         self.sim = GithubOAuth(
@@ -90,7 +99,7 @@ class SocialTests(PlatformFixture):
         self.assertEqual(r.status_code, 200)
         params = parse_qs(urlsplit(r.json()["url"]).query)
         self.assertNotIn("client_secret", params)
-        self.assertNotIn("scope", params)
+        self.assertEqual(params["scope"], ["read:user user:email"])
         self.assertEqual(params["code_challenge_method"], ["S256"])
         self.challenge = params["code_challenge"][0]
         return "auth/oauth/github/callback?code=fixture&state=" + params["state"][0]
@@ -101,12 +110,18 @@ class SocialTests(PlatformFixture):
         self.assertEqual(res.status_code, 303)
         self.assertIn(
             {
-                "register": "provider-signup",
+                "register": "provider-first-access",
+                "login": "provider-login",
                 "verify_deletion": "deletion-confirm",
                 "cancel_deletion": "cancel-confirm",
             }.get(action, "provider-confirm"),
             res.headers["location"],
         )
+        if action == "register":
+            csrf = res.headers["location"].split(":")[-1]
+            self.client.headers["X-CSRF-Token"] = csrf
+            profile = await self.client.post("auth/social/first-access", json={})
+            self.assertEqual(profile.status_code, 200)
         self.assertIn("provider-error", (await self.client.get(path)).headers["location"])
 
     async def drain(self):
@@ -191,6 +206,54 @@ class SocialTests(PlatformFixture):
         )
         await self.authorize("login")
         self.assertEqual((await self.client.post("auth/oidc/complete", json={})).status_code, 200)
+
+    async def test_verified_provider_creates_account_and_session_without_second_email_challenge(self):
+        self.public_email = "public-profile-present"
+        await self.authorize("register")
+        result = await self.client.post("auth/social/registration", json=self.body)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()["session"]["method"], "github")
+        self.assertFalse(result.json()["session"]["has_password"])
+        async with self.rt.db() as db:
+            owner = await db.scalar(select(Email.account_id).where(Email.comparison_key == self.email))
+            self.assertIsNotNone(owner)
+            ext = await db.scalar(
+                select(ExternalIdentity).where(
+                    ExternalIdentity.account_id == owner,
+                    ExternalIdentity.provider == "github",
+                )
+            )
+            self.assertIsNotNone(ext)
+            email = await db.get(Email, owner)
+            self.assertIsNotNone(email.verified_at)
+        self.assertNotIn((self.email, "signup"), self.mail)
+
+    async def test_verified_social_email_never_merges_existing_account_automatically(self):
+        self.public_email = "public-profile-present"
+        async with self.rt.db.begin() as db:
+            db.add(
+                Email(
+                    account_id=self.account.id,
+                    address=self.email,
+                    comparison_key=self.email,
+                    verified_at=datetime.now(UTC),
+                )
+            )
+        await self.authorize("login")
+        first = await self.client.post("auth/oidc/complete", json={})
+        self.assertEqual(first.status_code, 200)
+        self.client.headers["X-CSRF-Token"] = first.json()["csrf"]
+        self.assertEqual(
+            (await self.client.post("auth/social/first-access", json={})).status_code, 200
+        )
+        result = await self.client.post("auth/social/registration", json=self.body)
+        self.assertEqual(result.status_code, 409)
+        async with self.rt.db() as db:
+            self.assertIsNone(
+                await db.scalar(
+                    select(ExternalIdentity).where(ExternalIdentity.account_id == self.account.id)
+                )
+            )
 
     async def test_no_merge(self):
         async with self.rt.db.begin() as db:

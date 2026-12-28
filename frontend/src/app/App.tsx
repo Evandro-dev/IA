@@ -35,7 +35,13 @@ export function App() {
   const { pathname, hash } = useLocation();
   const returning =
     pathname === '/login' &&
-    ['#provider-confirm', '#provider-error', '#deletion-confirm', '#cancel-confirm'].includes(hash);
+    [
+      '#provider-confirm',
+      '#provider-error',
+      '#provider-login',
+      '#deletion-confirm',
+      '#cancel-confirm',
+    ].includes(hash);
   const go = useNavigate();
   const [caps, setCaps] = useState<Capabilities>(),
     [error, fail] = useState('');

@@ -47,6 +47,9 @@ class Pending(Strict):
     sub: str
     sid: str
     action: str
+    full_name: str | None = None
+    email: str | None = None
+    email_verified: bool = False
 
 
 class FirstAccess(Strict):
@@ -67,7 +70,8 @@ def validate(rt: Runtime, value: str | bytes | None):
 
 async def finish(rt: Runtime, request: Request):
     key = state_key("finish", request.cookies.get(BIND, ""), "")
-    return validate(rt, await rt.redis.getdel(key))
+    tx, p = validate(rt, await rt.redis.getdel(key))
+    return tx.model_dump(), p
 
 
 def clear_binding(response: Response):
@@ -94,6 +98,6 @@ def first_access_key(request: Request):
 
 async def consume_first_access(rt: Runtime, key: str):
     tx, p = validate(rt, await rt.redis.getdel(key))
-    if tx.action != "login" or tx.sid:
+    if tx.action not in ("login", "register") or tx.sid:
         raise denied()
     return tx, p

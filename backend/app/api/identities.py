@@ -10,20 +10,29 @@ from joserfc.errors import JoseError
 from sqlalchemy import select
 from starlette.responses import RedirectResponse
 
-from app.api.auth import cookie, source, verify_login, locked_login
-from app.api.social_proof import (
-    BIND, FirstAccess, Pending, clear_binding, consume_first_access, denied, finish,
-    first_access_key, offer_first_access, provider, state_key
-)
+from app.api.auth import cookie, source
 from app.api.registration import NOTICE, bind_browser
+from app.api.social_proof import (
+    BIND,
+    Pending,
+    clear_binding,
+    consume_first_access,
+    denied,
+    finish,
+    first_access_key,
+    offer_first_access,
+    provider,
+    state_key,
+)
 from app.auth import COOKIE, User, principal, throttle
-from app.domain.contracts import Fault, Identity, Login, missing
+from app.domain.contracts import Fault, missing
 from app.domain.identity import Strict
 from app.infra import oidc
 from app.infra.identity_models import ExternalIdentity
 from app.infra.models import Account, Session
 from app.infra.resources import RT, Runtime
 from app.services.identity import enrollment, federation
+from app.services.identity.registration import VERSION
 from app.services.identity.deletion import cancel_locked
 from app.services.identity.limits import neutral_response
 from app.services.identity.sessions import digest, issue, locked, lookup, require_recent
@@ -100,7 +109,7 @@ async def begin(name: str, body: Start, rt: RT, request: Request, response: Resp
                 body.action in ("reauthenticate", "verify_deletion", "cancel_deletion"),
             )
         )
-    except AuthlibBaseError, HTTPError, JoseError, TypeError, KeyError, ValueError, OSError:
+    except (AuthlibBaseError, HTTPError, JoseError, TypeError, KeyError, ValueError, OSError):
         # Provider exceptions may include client credentials or query parameters.
         raise Fault(503, "provider", "Provedor temporariamente indisponível.") from None
     tx = {
@@ -145,22 +154,37 @@ async def callback(
     if tx["issuer"] != p.issuer or tx["client"] != p.client_id:
         return failure
     try:
-        sub = (
+        profile = (
             await rt.github.resolve(code, tx["verifier"])
             if name == "github" and rt.github
             else await oidc.resolve(p, code, tx["verifier"], tx["nonce"])
         )
-    except AuthlibBaseError, HTTPError, JoseError, TypeError, KeyError, ValueError, OSError:
+    except (AuthlibBaseError, HTTPError, JoseError, TypeError, KeyError, ValueError, OSError):
         return failure
     pending = secrets.token_urlsafe(32)
+    pending_tx = Pending(
+        action=tx["action"],
+        name=name,
+        sid=tx["sid"],
+        sub=profile.subject,
+        issuer=p.issuer,
+        client=p.client_id,
+        full_name=profile.name,
+        email=profile.email,
+        email_verified=profile.email_verified,
+    )
+    if tx["action"] == "register":
+        response = RedirectResponse("/register#provider-first-access", 303)
+        first = await offer_first_access(rt, response, pending_tx)
+        response.headers["Location"] = "/register#provider-first-access:" + first.csrf
+        return response
     await rt.redis.set(
         state_key("finish", pending, ""),
-        Pending(action=tx["action"],name=name,sid=tx["sid"],sub=sub,issuer=p.issuer,client=p.client_id).model_dump_json(),
+        pending_tx.model_dump_json(),
         ex=90,
     )
     destination = {
         "login": "/login#provider-login",
-        "register": "/register#provider-signup",
         "verify_deletion": "/login#deletion-confirm",
         "cancel_deletion": "/login#cancel-confirm",
     }.get(tx["action"], "/login#provider-confirm")
@@ -170,14 +194,8 @@ async def callback(
 
 
 @router.post("/auth/oidc/complete")
-async def complete(request: Request, response: Response, rt: RT) -> Identity:
-    value = await rt.redis.getdel(state_key("finish", request.cookies.get(BIND, ""), ""))
-    if not value:
-        raise denied()
-    tx = json.loads(value)
-    p = provider(rt, tx["name"])
-    if tx.get("client") != p.client_id:
-        raise denied()
+async def complete(request: Request, response: Response, rt: RT):
+    tx, p = await finish(rt, request)
     if tx["action"] in ("register", "cancel_deletion") or p.issuer != tx["issuer"]:
         raise denied()
     response.delete_cookie(BIND, httponly=True, secure=True, samesite="strict")
@@ -200,9 +218,31 @@ async def complete(request: Request, response: Response, rt: RT) -> Identity:
         return user.identity
     if await signed_in(request, rt):
         raise denied()
-    view, token = await federation.login(rt, p, tx["sub"], request.headers.get("user-agent", ""))
+    result = await federation.login(rt, p, tx["sub"], request.headers.get("user-agent", ""))
+    if result is None:
+        pending = Pending.model_validate(tx)
+        return await offer_first_access(rt, response, pending)
+    view, token = result
     cookie(rt, response, token, view)
     return view
+
+
+@router.post("/auth/social/first-access")
+async def social_first_access(request: Request, rt: RT):
+    key = first_access_key(request)
+    tx, p = await consume_first_access(rt, key)
+    browser = request.cookies.get(BIND, "")
+    await rt.redis.set(
+        state_key("finish", browser, ""),
+        tx.model_dump_json(),
+        ex=300,
+    )
+    return {
+        "provider": p.name,
+        "full_name": tx.full_name or "",
+        "email": tx.email or "",
+        "email_verified": tx.email_verified,
+    }
 
 
 @router.post("/auth/social/registration", status_code=202)
@@ -212,16 +252,30 @@ async def social_signup(
     if rt.cfg.signup_mode != "public" or await signed_in(request, rt):
         raise denied()
     await throttle(rt, "start:" + source(request), 10)
-    value = await rt.redis.getdel(state_key("finish", request.cookies.get(BIND, ""), ""))
-    if not value:
+    if body.version != VERSION or not body.accept_terms or not body.read_privacy:
+        raise Fault(422, "documents", "Confira e aceite os documentos do piloto local.")
+    tx, p = await finish(rt, request)
+    if tx["sid"] or tx["action"] not in ("register", "login"):
         raise denied()
-    tx = json.loads(value)
-    p = provider(rt, tx["name"])
-    if tx.get("client") != p.client_id:
-        raise denied()
-    if tx["sid"] or tx["action"] != "register" or tx["issuer"] != p.issuer:
-        raise denied()
-    response.delete_cookie(BIND, httponly=True, secure=True, samesite="strict")
+    if tx.get("email_verified") and tx.get("email"):
+        if body.email.strip().lower() != tx["email"].strip().lower():
+            raise Fault(422, "provider_email", "Use o e-mail verificado pelo provedor.")
+        view, token = await federation.register(
+            rt,
+            p,
+            tx["sub"],
+            body.full_name,
+            body.email,
+            body.accept_terms,
+            body.read_privacy,
+            body.version,
+            request.headers.get("user-agent", ""),
+        )
+        cookie(rt, response, token, view)
+        clear_binding(response)
+        response.status_code = 200
+        return {"session": view}
+    clear_binding(response)
     async with neutral_response("signup"):
         secret = await enrollment.begin(rt, body, (p.name, p.issuer, tx["sub"]))
     if secret:

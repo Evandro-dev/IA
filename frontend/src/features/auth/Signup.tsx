@@ -1,27 +1,73 @@
-import { useState, type SubmitEvent } from 'react';
-import { Link } from 'react-router';
-import { change, explain } from '@shared/api';
+import { useEffect, useState, type SubmitEvent } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { change, explain, identity, type Session } from '@shared/api';
 import { AuthDialog } from './AuthDialog';
 import { useCooldown } from './useCooldown';
 import { field, primary } from '@shared/Dialog';
 import { Password, validateLength } from './Fields';
 import { SocialLogin } from './Providers';
 import { notice } from './contracts';
+import { z } from 'zod';
 
 type Props = {
   social: boolean;
+  socialProof: string;
+  update: (session: Session) => void;
   providers: string[];
   setup: boolean;
   close: () => void;
   version: string;
   documents: { terms: string; privacy: string };
 };
-export function Signup({ social, setup, providers, close, version, documents }: Props) {
+const socialProfile = z.object({
+  provider: z.string(),
+  full_name: z.string(),
+  email: z.string(),
+  email_verified: z.boolean(),
+});
+const socialResult = z.union([notice, z.object({ session: identity })]);
+
+export function Signup({
+  social,
+  socialProof,
+  update,
+  setup,
+  providers,
+  close,
+  version,
+  documents,
+}: Props) {
+  const go = useNavigate();
   const [email, setEmail] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [profileReady, setProfileReady] = useState(!socialProof);
+  const [profileError, setProfileError] = useState('');
   const [status, done] = useState('');
   const [error, fail] = useState('');
   const [busy, setBusy] = useState(false);
   const [wait, tick] = useCooldown();
+  useEffect(() => {
+    if (!socialProof) return;
+    let active = true;
+    void change('POST', '/auth/social/first-access', socialProof, socialProfile, {})
+      .then((profile) => {
+        if (!active) return;
+        setFullName(profile.full_name);
+        setEmail(profile.email);
+        setEmailVerified(profile.email_verified);
+        setProfileReady(true);
+      })
+      .catch((e: unknown) => {
+        if (active) {
+          setProfileError(explain(e));
+          setProfileReady(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [socialProof]);
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy || wait) return;
@@ -39,7 +85,7 @@ export function Signup({ social, setup, providers, close, version, documents }: 
             ? '/auth/social/registration'
             : '/auth/registration/start',
         '',
-        notice,
+        social ? socialResult : notice,
         status
           ? { email }
           : {
@@ -51,6 +97,11 @@ export function Signup({ social, setup, providers, close, version, documents }: 
               version,
             },
       );
+      if ('session' in result) {
+        update(result.session);
+        void go('/', { replace: true });
+        return;
+      }
       done(result.message);
       tick(60);
     } catch (e) {
@@ -81,10 +132,20 @@ export function Signup({ social, setup, providers, close, version, documents }: 
         ) : (
           <>
             {social ? (
-              <p>
-                Confirme seu e-mail para criar uma conta sem senha local. Para entrar depois, use o
-                mesmo provedor.
-              </p>
+              <>
+                <p>
+                  Confira os dados recebidos do provedor. Após aceitar os documentos, sua conta será
+                  criada sem senha local.
+                </p>
+                {profileError && (
+                  <p role="alert" className="text-danger">
+                    {profileError}
+                  </p>
+                )}
+                {!profileReady && !profileError && (
+                  <p role="status">Carregando dados do provedor…</p>
+                )}
+              </>
             ) : (
               <SocialLogin setup={setup} providers={providers} fail={fail} action="register" />
             )}
@@ -95,6 +156,8 @@ export function Signup({ social, setup, providers, close, version, documents }: 
                 data-initial-focus="true"
                 autoComplete="name"
                 name="full_name"
+                value={social ? fullName : undefined}
+                onChange={social ? (e) => setFullName(e.target.value) : undefined}
                 required
                 maxLength={120}
               />
@@ -108,6 +171,7 @@ export function Signup({ social, setup, providers, close, version, documents }: 
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                readOnly={social && emailVerified}
                 required
                 maxLength={254}
               />
@@ -138,7 +202,7 @@ export function Signup({ social, setup, providers, close, version, documents }: 
             {error}
           </p>
         )}
-        <button disabled={busy || !!wait} className={primary}>
+        <button disabled={busy || !!wait || (social && !profileReady)} className={primary}>
           {busy
             ? 'Enviando…'
             : wait
