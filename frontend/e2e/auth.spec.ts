@@ -62,17 +62,33 @@ test('carrossel manual, teclado, janela curta e seis larguras', async ({ page })
     else await expect(carousel).toBeHidden();
     expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   }
-  const next = page.getByRole('button', { name: 'Próximo recurso' });
-  await next.focus();
-  for (const name of ['Projetos', 'Memória', 'Biblioteca', 'Anexos', 'Tarefas', 'Histórico']) {
+  await expect(
+    carousel.getByRole('button', { name: /Recurso anterior|Próximo recurso/ }),
+  ).toHaveCount(0);
+  const first = carousel.getByRole('button', { name: 'Mostrar Projetos' });
+  await expect(first).toHaveAttribute('aria-current', 'true');
+  await first.focus();
+  for (const name of ['Biblioteca', 'Pesquisa', 'Tarefas', 'Projetos']) {
     await page.keyboard.press('ArrowRight');
-    await expect(carousel.getByRole('button', { name: 'Mostrar ' + name })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
+    const item = carousel.getByRole('button', { name: 'Mostrar ' + name });
+    await expect(item).toHaveAttribute('aria-current', 'true');
+    await expect(item).toBeFocused();
+    await expect(carousel.locator('.showcase-card')).toHaveCount(6);
   }
   await page.keyboard.press('ArrowLeft');
-  await expect(carousel.getByText('Acompanhe cada tarefa.')).toBeVisible();
+  await expect(carousel.getByText(/Acompanhe suas tarefas/)).toBeVisible();
+  await first.click();
+  await expect
+    .poll(() =>
+      carousel
+        .locator('img')
+        .evaluateAll(
+          (nodes) =>
+            nodes.filter((node) => node instanceof HTMLImageElement && node.naturalWidth === 480)
+              .length,
+        ),
+    )
+    .toBe(6);
   await page.setViewportSize({ width: 1080, height: 400 });
   await expect(carousel).toBeHidden();
   await page.getByRole('link', { name: 'Criar conta' }).click();
@@ -149,4 +165,28 @@ test('cadastro pelo provedor dispensa senha e valida a origem do redirecionament
   await expect(page.getByRole('alert')).toBeVisible();
   await page.getByRole('link', { name: 'Recomeçar o cadastro' }).click();
   await expect(page.locator('input[name=password]')).toBeVisible();
+});
+
+test('rotação da galeria, pausa e retomada sem perder o formulário', async ({ page }) => {
+  await guest(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await page.goto('/login');
+  const field = page.locator('input[name=username]');
+  await field.fill('nome_de_teste');
+  const box = page.getByRole('region', { name: 'Recursos do Orion' });
+  const current = box.locator('[aria-current=true]');
+  await expect(current).toHaveAccessibleName('Mostrar Projetos');
+  await expect(current).toHaveAccessibleName('Mostrar Biblioteca', { timeout: 8500 });
+  await expect(field).toBeFocused();
+  await box.getByRole('button', { name: 'Pausar slides' }).click();
+  await expect(box.locator('.orion-progress')).toHaveCSS('animation-play-state', 'paused');
+  await box.getByRole('button', { name: 'Mostrar Pesquisa' }).click();
+  await expect(box.locator('svg[viewBox="0 0 120 60"]')).toHaveCount(6);
+  await box.getByRole('button', { name: 'Retomar slides' }).click();
+  await expect(box.locator('.orion-progress')).toHaveCSS('animation-play-state', 'running');
+  await expect(field).toHaveValue('nome_de_teste');
+  await page.getByRole('link', { name: 'Criar conta' }).click();
+  await expect(page.getByRole('button', { name: 'Criar conta', exact: true })).toBeVisible();
+  await expect(box.locator('button[aria-label^="Mostrar "]')).toHaveCount(4);
 });

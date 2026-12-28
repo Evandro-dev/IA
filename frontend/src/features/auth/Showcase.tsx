@@ -1,140 +1,122 @@
-import { useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  Brain,
-  FolderOpen,
-  History,
-  ListChecks,
-  Paperclip,
-} from 'lucide-react';
-import { Orbit } from './Orbit';
+import { useEffect, useState, type KeyboardEvent } from 'react';
+import { Pause, Play } from 'lucide-react';
+import { Gallery } from './showcase/Gallery';
+import { Tasks } from './showcase/Tasks';
 
 const slides = [
   {
-    name: 'Histórico',
-    title: 'Retome de onde parou.',
-    body: 'Pesquise suas conversas e fixe as que você quer manter por perto.',
-    icon: History,
-    example: 'Roteiro de observação',
-    detail: 'Conversa fixada',
-  },
-  {
     name: 'Projetos',
-    title: 'Junte as ideias de um projeto.',
-    body: 'Organize conversas relacionadas no mesmo projeto e encontre o contexto de cada uma.',
-    icon: FolderOpen,
-    example: 'Guia do céu noturno',
-    detail: 'Projeto',
-  },
-  {
-    name: 'Memória',
-    title: 'Escolha o que lembrar.',
-    body: 'Revise as memórias salvas e remova as que já não fazem sentido para você.',
-    icon: Brain,
-    example: 'Prefiro exemplos curtos.',
-    detail: 'Memória salva',
+    caption: 'Organize cada projeto com suas conversas e arquivos.',
+    type: 'projects',
   },
   {
     name: 'Biblioteca',
-    title: 'Encontre seus arquivos.',
-    body: 'Consulte os itens da sua biblioteca e volte a usar o que já salvou.',
-    icon: BookOpen,
-    example: 'Atlas das constelações',
-    detail: 'Biblioteca',
+    caption: 'Reúna suas referências visuais e use-as em novas conversas.',
+    type: 'images',
   },
   {
-    name: 'Anexos',
-    title: 'Dê contexto à conversa.',
-    body: 'Anexe um documento ao enviar sua mensagem. O arquivo fica associado à conversa.',
-    icon: Paperclip,
-    example: 'mapa-celeste.pdf',
-    detail: 'Anexo da conversa',
+    name: 'Pesquisa',
+    caption: 'Compare documentos e explore os dados da sua pesquisa.',
+    type: 'reports',
   },
   {
     name: 'Tarefas',
-    title: 'Acompanhe cada tarefa.',
-    body: 'Confira o estado das tarefas e consulte os resultados das que já terminaram.',
-    icon: ListChecks,
-    example: 'Revisar roteiro de campo',
-    detail: 'Tarefa concluída',
+    caption: 'Acompanhe suas tarefas e volte aos resultados quando quiser.',
+    type: 'tasks',
   },
 ] as const;
+
 export function Showcase() {
-  const [index, show] = useState(0);
+  const [index, select] = useState(0);
+  const [paused, pause] = useState(false);
+  const [hidden, hide] = useState(document.hidden);
+  useEffect(() => {
+    const visibility = () => hide(document.hidden);
+    document.addEventListener('visibilitychange', visibility);
+    return () => document.removeEventListener('visibilitychange', visibility);
+  }, []);
   const slide = slides[index] ?? slides[0];
-  function move(delta: number) {
-    show((i) => (i + delta + slides.length) % slides.length);
+  function choose(i: number) {
+    pause(true);
+    select(i);
+  }
+  function navigate(event: KeyboardEvent<HTMLDivElement>) {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    const next = step
+      ? (index + slides.length + step) % slides.length
+      : event.key === 'Home'
+        ? 0
+        : slides.length - 1;
+    choose(next);
+    event.currentTarget.querySelectorAll('button')[next]?.focus();
   }
   return (
     <section
       aria-label="Recursos do Orion"
       aria-roledescription="carrossel"
-      className="auth-showcase"
-      onKeyDown={(event) => {
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-          event.preventDefault();
-          move(event.key === 'ArrowRight' ? 1 : -1);
-        }
-      }}
+      className="auth-showcase group"
+      data-paused={paused || hidden}
     >
-      <Orbit />
-      <div className="relative flex items-center gap-3 text-xs font-medium tracking-[.16em] uppercase">
-        <span className="size-1.5 rounded-full bg-orion-ice" />
-        {slide.name}
+      <div className="relative min-h-0 flex-1 overflow-hidden" key={slide.type} aria-hidden="true">
+        {slide.type === 'tasks' ? <Tasks /> : <Gallery type={slide.type} />}
       </div>
-      <div className="relative flex flex-1 items-center justify-center" aria-hidden="true">
-        <div className="flex w-full max-w-[18rem] items-center gap-4 rounded-2xl border border-white/25 bg-orion-night/65 px-5 py-5 shadow-2xl backdrop-blur-lg">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-orion-ice">
-            <slide.icon size={23} />
+      <div className="px-6 pt-4 pb-3">
+        <p
+          className="min-h-[3.25rem] text-lg leading-[1.625rem] font-medium tracking-tight text-pretty"
+          aria-live={paused ? 'polite' : 'off'}
+          aria-atomic="true"
+        >
+          <span className="sr-only">
+            {index + 1} de {slides.length}.{' '}
           </span>
-          <div>
-            <p className="text-sm font-medium">{slide.example}</p>
-            <p className="mt-1 text-xs text-orion-ice">{slide.detail}</p>
+          {slide.caption}
+        </p>
+        <div className="relative mt-1 flex items-center">
+          <div
+            className="flex flex-1 gap-2"
+            onKeyDown={navigate}
+            role="group"
+            aria-label="Escolher slide"
+          >
+            {slides.map(({ name }, i) => (
+              <button
+                key={name}
+                type="button"
+                className="group/track flex h-11 min-w-0 flex-1 items-center rounded-md"
+                aria-label={'Mostrar ' + name}
+                aria-current={i === index ? 'true' : undefined}
+                onClick={() => choose(i)}
+              >
+                <span className="block h-[3px] w-full overflow-hidden rounded-full bg-ink/15 group-hover/track:bg-ink/30">
+                  {i <= index && (
+                    <span
+                      key={index}
+                      className={
+                        'block size-full origin-left rounded-full ' +
+                        (i === index ? 'orion-progress bg-ink' : 'bg-muted/60')
+                      }
+                      onAnimationEnd={
+                        i === index ? () => select((index + 1) % slides.length) : undefined
+                      }
+                    />
+                  )}
+                </span>
+              </button>
+            ))}
           </div>
-        </div>
-      </div>
-      <div className="relative min-h-36" aria-live="polite" aria-atomic="true">
-        <span className="sr-only">
-          {index + 1} de {slides.length} · {slide.name}
-        </span>
-        <h3 className="max-w-xs text-3xl leading-[1.12] font-semibold tracking-tight text-balance">
-          {slide.title}
-        </h3>
-        <p className="mt-3 max-w-[22rem] text-sm leading-6 text-orion-ice">{slide.body}</p>
-      </div>
-      <div className="relative mt-5 flex items-center justify-between">
-        <div className="-ml-2 flex">
-          {slides.map(({ name }, i) => (
-            <button
-              type="button"
-              key={name}
-              aria-label={'Mostrar ' + name}
-              aria-current={index === i ? 'true' : undefined}
-              onClick={() => show(i)}
-              className="group grid h-11 w-7 place-items-center rounded-lg"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-white/50 group-hover:bg-white group-aria-[current=true]:w-6 group-aria-[current=true]:bg-white motion-safe:transition-all" />
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
           <button
-            className="auth-arrow"
             type="button"
-            aria-label="Recurso anterior"
-            onClick={() => move(-1)}
+            className="-mr-2 ml-2 grid size-8 place-items-center rounded-full text-muted hover:bg-ink/10 hover:text-ink motion-reduce:hidden"
+            aria-label={paused ? 'Retomar slides' : 'Pausar slides'}
+            onClick={() => pause(!paused)}
           >
-            <ArrowLeft size={17} />
-          </button>
-          <button
-            className="auth-arrow"
-            type="button"
-            aria-label="Próximo recurso"
-            onClick={() => move(1)}
-          >
-            <ArrowRight size={17} />
+            {paused ? (
+              <Play size={14} fill="currentColor" />
+            ) : (
+              <Pause size={14} fill="currentColor" />
+            )}
           </button>
         </div>
       </div>

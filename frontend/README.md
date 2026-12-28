@@ -1,5 +1,7 @@
 # Interface
 
+O diálogo de acesso é compartilhado por entrada e cadastro. Em telas amplas, `Showcase.tsx` controla quatro slides com rotação de cinco segundos. As barras aceitam clique, setas do teclado, Home e End. A escolha manual pausa o avanço. A preferência de movimento reduzido desliga a animação. Telas estreitas ou baixas priorizam o formulário. Os [créditos das miniaturas](src/features/auth/showcase/images/README.md) ficam junto dos arquivos locais. A galeria não incorpora scripts ou vídeos remotos.
+
 React 19, TypeScript estrito, Vite 8 e Tailwind 4. Execute nesta pasta com Node e npm indicados na raiz.
 
 ```powershell

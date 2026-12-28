@@ -1,7 +1,7 @@
 import { useRef, useState, type SubmitEvent } from 'react';
 import { CancelDeletion } from '@/features/auth/CancelDeletion';
 import { Link, useLocation } from 'react-router';
-import { ArrowRight, Pencil } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { change, explain, identity, type Session } from '@shared/api';
 import { primary, field } from '@shared/Dialog';
 import { SocialLogin } from '@/features/auth/Providers';
@@ -102,7 +102,6 @@ export function Login({ onLogin, close }: { onLogin: (s: Session) => void; close
         )}
         <button className={primary + ' mt-2'} type="submit" disabled={busy}>
           {busy ? 'Entrando…' : identifier ? 'Acessar espaço de trabalho' : 'Continuar'}
-          {!busy && <ArrowRight size={16} aria-hidden />}
         </button>
         {options?.recovery_enabled && (
           <Link to="/forgot-password" className="text-sm hover:underline">

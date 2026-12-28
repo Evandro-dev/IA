@@ -38,7 +38,7 @@ try {
         await page.goto(link);
         await button('Confirmar').waitFor();
         if (page.url() !== origin + '/verify') throw Error('Prova retida no histórico');
-        if (purpose === 'signup') await capture('verificacao');
+        if (purpose === 'signup' && recipient === email) await capture('verificacao');
         await button('Confirmar').click();
         return;
       }
@@ -46,32 +46,33 @@ try {
     }
     throw Error('Mensagem local ausente ' + purpose);
   }
-  {
-    await page.goto(origin + '/login');
-    await button('Continuar').waitFor();
-    await page.getByRole('link', { name: 'Criar conta' }).waitFor();
-    await capture('login');
-    await page.getByRole('link', { name: 'Criar conta' }).click();
-    await button('Criar conta').waitFor();
-    await capture('cadastro');
-    await page.getByLabel('E-mail', { exact: true }).fill(email);
-  }
   async function fillPassword(value: string) {
     await page.locator('input[name=password]').fill(value);
     await page.locator('input[name=confirmation]').fill(value);
   }
-  await page.locator('input[name=password]').fill(password);
-  await page.getByLabel('Nome completo').fill('Pessoa de Teste');
-  await page.getByLabel(/Aceito os termos/).check();
-  await page.getByLabel(/Li o aviso/).check();
-  await button('Criar conta').click();
-  {
-    await page.getByText(/Se o endereço for elegível/).waitFor();
-    await proof('signup');
-    await page.getByText(/Ative a conta/).waitFor();
-    await button('Confirmar').click();
+  async function register(address: string, secret: string) {
+    await page.goto(origin + '/login');
+    await button('Continuar').waitFor();
+    await page.getByRole('link', { name: 'Criar conta' }).waitFor();
+    if (address === email) await capture('login');
+    await page.getByRole('link', { name: 'Criar conta' }).click();
+    await button('Criar conta').waitFor();
+    if (address === email) await capture('cadastro');
+    await page.getByLabel('E-mail', { exact: true }).fill(address);
+    await page.locator('input[name=password]').fill(secret);
+    await page.getByLabel('Nome completo').fill('Pessoa de Teste');
+    await page.getByLabel(/Aceito os termos/).check();
+    await page.getByLabel(/Li o aviso/).check();
+    await button('Criar conta').click();
+    {
+      await page.getByText(/Se o endereço for elegível/).waitFor();
+      await proof('signup', address);
+      await page.getByText(/Ative a conta/).waitFor();
+      await button('Confirmar').click();
+    }
+    await page.getByText(/Conta criada/).waitFor();
   }
-  await page.getByText(/Conta criada/).waitFor();
+  await register(email, password);
   async function login(value: string, identifier = email) {
     await page.goto(origin + '/login');
     await page.locator('input[name=username]').fill(identifier);
@@ -153,10 +154,26 @@ try {
     await button('Confirmar remoção').click();
     await page.getByText(/E-mail alternativo removido/).waitFor();
   }
+  // Five recent confirmations used this account's entire reauthentication window.
+  await button('Excluir conta').click();
+  await page.locator('input[name=password]').fill(next);
+  await page.getByLabel('Digite EXCLUIR para confirmar').fill('EXCLUIR');
+  const limited = page.waitForResponse((r) => r.url() === origin + '/api/v1/auth/reauthenticate');
+  await button('Agendar exclusão').click();
+  if ((await limited).status() !== 429) throw Error('Limite de reautenticação ausente');
+  await button('Manter minha conta').click();
+  await button('Perfil de Piloto').click();
+  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await button('Entrar').waitFor();
+  const retiring = 'second' + email;
+  const credential = randomUUID();
+  await register(retiring, credential);
+  await login(credential, retiring);
+  await page.goto(origin + '/settings/account');
   await button('Excluir conta').click();
   await page.getByText('30 dias', { exact: true }).waitFor();
   await capture('exclusao');
-  await page.locator('input[name=password]').fill(next);
+  await page.locator('input[name=password]').fill(credential);
   await page.getByLabel('Digite EXCLUIR para confirmar').fill('excluir');
   if (await button('Agendar exclusão').isEnabled()) throw Error('Confirmação incorreta');
   await page.getByLabel('Digite EXCLUIR para confirmar').fill('EXCLUIR');
@@ -164,11 +181,11 @@ try {
   await page.getByRole('dialog', { name: 'Exclusão agendada' }).waitFor();
   await page.getByRole('link', { name: 'Voltar para entrar' }).click();
   await page.getByRole('link', { name: 'Cancelar exclusão' }).click();
-  await page.locator('input[name=identifier]').fill(email);
-  await page.locator('input[name=password]').fill(next);
+  await page.locator('input[name=identifier]').fill(retiring);
+  await page.locator('input[name=password]').fill(credential);
   await button('Cancelar exclusão').click();
   await page.getByText(/Exclusão cancelada/).waitFor();
-  await login(next);
+  await login(credential, retiring);
   if (errors.length) throw new Error(errors.join(','));
   console.log(
     'Inscrição pública' +

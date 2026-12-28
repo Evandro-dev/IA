@@ -1,8 +1,6 @@
 @import 'tailwindcss';
 @custom-variant dark (&:where([data-theme=dark],[data-theme=dark] *));
 @theme inline {
-  --color-orion-night: var(--orion-night);
-  --color-orion-ice: var(--orion-ice);
   --color-canvas: var(--page);
   --color-sidebar: var(--sidebar);
   --color-ink: var(--text);
@@ -18,10 +16,7 @@
 }
 :root {
   color-scheme: light;
-  --orion-night: #0c1227;
-  --orion-deep: #182a5b;
-  --orion-blue: #496dd3;
-  --orion-ice: #ceecff;
+  --gallery: #f0f0f0;
   --page: #fff;
   --sidebar: #f7f7f7;
   --text: #171717;
@@ -35,6 +30,7 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --gallery: #191919;
   --page: #141414;
   --sidebar: #1c1c1c;
   --text: #f0f0f0;
@@ -58,10 +54,10 @@
 }
 @layer components {
   .auth-window {
-    @apply m-auto max-h-[96dvh] w-[min(96vw,31rem)] max-w-[96vw] overflow-hidden rounded-3xl border border-line bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-sm lg:h-[min(94dvh,43rem)] lg:w-[min(94vw,64rem)] lg:open:grid lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)];
+    @apply m-auto max-h-[96dvh] w-[min(96vw,31rem)] max-w-[96vw] overflow-hidden rounded-3xl border border-line bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/25 backdrop:backdrop-blur-sm lg:h-[min(94dvh,37rem)] lg:w-[min(94vw,56rem)] lg:has-[input[autocomplete=name]]:h-[min(94dvh,43rem)] lg:open:grid lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)];
   }
   .auth-content {
-    @apply relative flex max-h-[95dvh] min-w-0 flex-col overflow-auto overscroll-contain px-5 pt-12 pb-7 wrap-anywhere sm:px-10 sm:pb-10 lg:px-14 lg:pt-9 lg:pb-6;
+    @apply relative flex max-h-[95dvh] min-w-0 flex-col overflow-auto overscroll-contain px-5 pt-12 pb-7 wrap-anywhere sm:px-10 sm:pb-10 lg:px-11 lg:pt-10 lg:pb-6;
     & form {
       @apply grid min-w-0 gap-3 text-sm lg:gap-y-2;
     }
@@ -90,9 +86,55 @@
     }
   }
   .auth-showcase {
-    @apply relative m-2 hidden min-h-0 flex-col overflow-hidden rounded-2xl bg-orion-night p-10 text-white lg:flex;
-    & :focus-visible {
-      outline-color: white;
+    @apply relative hidden min-h-0 flex-col overflow-hidden bg-(--gallery) lg:flex;
+    &[data-paused='true'] .orion-progress,
+    &[data-paused='true'] .showcase-photo {
+      animation-play-state: paused;
+    }
+    &[data-paused='true'] [aria-current='true'] > span {
+      @apply bg-ink;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .orion-progress {
+      animation: orion-progress 5s linear forwards;
+    }
+    .showcase-card {
+      animation: orion-enter 0.5s ease-out backwards;
+    }
+    .showcase-card:nth-child(2n) {
+      animation-delay: 70ms;
+    }
+    .showcase-card:nth-child(3n) {
+      animation-delay: 140ms;
+    }
+    .showcase-photo {
+      animation: orion-photo 6s ease-out forwards;
+    }
+    .showcase-card:nth-child(2n) .showcase-photo {
+      animation-direction: reverse;
+    }
+  }
+  @keyframes orion-progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @keyframes orion-enter {
+    from {
+      opacity: 0;
+      translate: 0 0.5rem;
+    }
+  }
+  @keyframes orion-photo {
+    from {
+      transform: scale(1.12) translateX(-2%);
+    }
+    to {
+      transform: scale(1);
     }
   }
   @media (height < 36rem) {
@@ -102,9 +144,6 @@
     .auth-window:open {
       @apply block h-auto max-w-[min(96vw,31rem)];
     }
-  }
-  .auth-arrow {
-    @apply grid size-11 place-items-center rounded-full border border-white/30 hover:bg-white/15 motion-safe:transition-colors;
   }
   .menu-panel {
     @apply z-50 max-h-[min(70dvh,26rem)] min-w-52 max-w-[90vw] overflow-auto rounded-xl border border-line bg-panel p-1.5 text-sm text-ink shadow-lg motion-safe:transition-opacity motion-safe:duration-[120ms];

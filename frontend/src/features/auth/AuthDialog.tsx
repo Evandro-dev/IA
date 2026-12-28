@@ -4,7 +4,7 @@ import { Showcase } from './Showcase';
 
 function Brand() {
   return (
-    <div className="mb-4 flex items-center gap-2 text-xl font-semibold tracking-tight">
+    <div className="mb-2 flex items-center justify-center gap-2 text-xl font-semibold tracking-tight">
       <svg
         aria-hidden="true"
         className="size-8"

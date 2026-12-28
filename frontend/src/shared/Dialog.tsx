@@ -79,7 +79,7 @@ export function Dialog({
               {brand}
               <h2
                 tabIndex={-1}
-                className="mb-4 text-2xl font-semibold tracking-tight text-balance sm:text-[1.75rem]"
+                className="mb-4 text-center text-2xl font-semibold tracking-tight text-balance sm:text-[1.75rem]"
               >
                 {title}
               </h2>

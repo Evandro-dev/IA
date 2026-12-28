@@ -49,7 +49,11 @@ export async function capturePilot(
         path: folder + '/' + view + '-' + width + '.png',
         animations: 'disabled',
         maskColor: '#646779',
-        mask: [page.getByText(email, { exact: true }), page.getByText(/^orion_[a-f0-9]{20}$/)],
+        mask: [
+          page.getByText(email, { exact: true }),
+          page.getByText('second' + email, { exact: true }),
+          page.getByText(/^orion_[a-f0-9]{20}$/),
+        ],
       });
       if (width === 390 || width === 1440) {
         const result = await page.evaluate(async () => {
