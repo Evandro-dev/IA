@@ -115,6 +115,7 @@ export function Access({
       <Signup
         social={hash === '#provider-signup'}
         providers={options.providers}
+        setup={options.provider_setup}
         close={close}
         documents={options.documents}
         version={options.version}

@@ -5,6 +5,8 @@ import { change, get, explain, identity, type Session } from '@shared/api';
 import { primary } from '@shared/Dialog';
 import { AuthDialog } from './AuthDialog';
 import { Password } from './Fields';
+import { ProviderMark } from './ProviderMark';
+import { ProviderSetup, order, type ProviderName } from './ProviderSetup';
 import { useOptions } from './options';
 
 const labels: Record<string, string> = {
@@ -35,40 +37,77 @@ export async function start(name: string, csrf = '', action: Action = csrf ? 'li
 }
 export function SocialLogin({
   providers,
+  setup = false,
   action = 'login',
   fail,
 }: {
   providers: string[];
+  setup?: boolean;
   action?: 'login' | 'register' | 'cancel_deletion';
-  fail: (s: string) => void;
+  fail: (message: string) => void;
 }) {
-  const names = providers.filter((name) => Object.hasOwn(hosts, name));
-  const [busy, wait] = useState(false);
+  const [busy, wait] = useState<ProviderName>();
+  const [config, configure] = useState<ProviderName>();
+  const names = order.filter((name) => providers.includes(name) || setup);
   if (!names.length) return null;
+  const compact = action === 'register';
+  const label =
+    action === 'register' ? 'Criar conta' : action === 'cancel_deletion' ? 'Reativar' : 'Entrar';
+  function connect(name: ProviderName) {
+    if (!providers.includes(name)) {
+      configure(config === name ? undefined : name);
+      return;
+    }
+    wait(name);
+    fail('');
+    void start(name, '', action).catch((e: unknown) => {
+      fail(explain(e));
+      wait(undefined);
+    });
+  }
   return (
     <>
-      {names.map((name) => (
-        <button
-          className="rounded-full border border-control px-4 py-2 text-sm"
-          type="button"
-          key={name}
-          disabled={busy}
-          onClick={() => {
-            wait(true);
-            void start(name, '', action).catch((e: unknown) => {
-              fail(explain(e));
-              wait(false);
-            });
-          }}
-        >
-          {action === 'register'
-            ? 'Criar conta'
-            : action === 'cancel_deletion'
-              ? 'Reativar'
-              : 'Entrar'}{' '}
-          com {labels[name]}
-        </button>
-      ))}
+      <div className="grid gap-2" data-providers>
+        <div className={compact ? 'grid grid-cols-3 gap-1.5' : 'grid gap-2'}>
+          {names.map((name) => {
+            const active = providers.includes(name);
+            return (
+              <button
+                key={name}
+                type="button"
+                aria-label={active ? label + ' com ' + labels[name] : 'Configurar ' + labels[name]}
+                className={
+                  'relative flex min-h-11 items-center justify-center rounded-xl border border-line bg-canvas font-medium shadow-xs hover:bg-soft disabled:opacity-60 ' +
+                  (compact ? 'flex-col gap-0.5 py-2 text-xs' : 'gap-2 px-3 text-sm')
+                }
+                aria-expanded={active ? undefined : config === name}
+                aria-controls={!active && config === name ? 'provider-setup' : undefined}
+                disabled={!!busy}
+                onClick={() => connect(name)}
+              >
+                <span className={compact ? '' : 'absolute left-3'}>
+                  <ProviderMark name={name} />
+                </span>
+                {busy === name
+                  ? 'Conectando…'
+                  : active && !compact
+                    ? label + ' com ' + labels[name]
+                    : labels[name]}
+                {!active && (
+                  <span
+                    className={
+                      compact ? 'text-[11px] text-muted' : 'absolute right-3 text-xs text-muted'
+                    }
+                  >
+                    {config === name ? 'Fechar' : 'Configurar'}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {config && !providers.includes(config) && <ProviderSetup key={config} name={config} />}
+      </div>
       <div className="flex items-center gap-3 text-xs text-muted">
         <span className="h-px flex-1 bg-line" />
         ou

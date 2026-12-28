@@ -18,15 +18,32 @@ A revisão 0012 adiciona `account_deletions`. Todas as rotas abaixo utilizam o p
 
 ### Provedores opcionais
 
-A sobreposição `ops/compose.social.yaml` espera um proxy HTTPS local confiável em `https://localhost:8443`, com o host preservado e sem registro de parâmetros de consulta. Use somente em ambiente privado, mantendo o Mailpit em loopback. Monte na raiz `.secrets/oauth` apenas os arquivos do provedor contratado, um valor por arquivo. Não use a senha de uma pessoa.
+A sobreposição `ops/compose.social.yaml` usa HTTPS diretamente em [localhost:8443](https://localhost:8443). A porta 8000 redireciona a navegação e recusa a API por HTTP. Acesse o aplicativo pelo mesmo endereço em todas as etapas, inclusive ao voltar do Mailpit. O Compose padrão sem essa sobreposição continua disponível para desenvolvimento com HTTP e sem login social.
+
+No desenvolvimento local, **Configurar** abre as instruções e o link oficial do provedor. O login só é oferecido após configurar as credenciais. Abra o console escolhido e registre o Orion como aplicativo Web com a URL exata de retorno. Para o GitHub escolha OAuth App. Para usar um endereço Outlook pessoal, habilite contas pessoais no registro Microsoft. Não utilize a senha de uma pessoa.
 
 | Provedor | Arquivos | Caminho de retorno sob a origem HTTPS |
 |---|---|---|
 | [Google](https://developers.google.com/identity/openid-connect/openid-connect) | `google_client_id`, `google_client_secret` | `/api/v1/auth/oidc/google/callback` |
-| [Microsoft](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) | `microsoft_client_id`, `microsoft_client_secret`, `microsoft_tenant` (UUID) | `/api/v1/auth/oidc/microsoft/callback` |
+| [Microsoft](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) | `microsoft_client_id`, `microsoft_client_secret`, `microsoft_tenant` opcional (UUID da organização ou `consumers`) | `/api/v1/auth/oidc/microsoft/callback` |
 | [GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) | `github_client_id`, `github_client_secret` | `/api/v1/auth/oauth/github/callback` |
 
-Valide a composição na raiz com `docker compose --env-file backend/.env.example -f compose.yaml -f ops/compose.social.yaml config --quiet`. O Compose padrão não ativa a sobreposição. A opção de login só aparece com configuração válida. Cadastro com provedor exige verificação de e-mail do Orion e aceite dos documentos. Identidades não são associadas por coincidência de e-mail. A integração Microsoft está limitada ao tenant configurado.
+Na raiz, execute `.\backend\.venv\Scripts\python.exe ops/oauth.py google`, substituindo o último argumento por `microsoft` ou `github` conforme necessário. O assistente pergunta pelo ID e pelo valor do segredo do aplicativo no próprio terminal. Jamais os passe como argumentos. O diretório privado `.secrets/oauth` recebe um valor por arquivo e é montado apenas na API. O assistente se recusa a substituir arquivos existentes. Após confirmação, a API reinicia com o perfil HTTPS. `ops/oauth.py check` confere o início da autorização e a URL de retorno. A troca de código e o consentimento exigem uma sessão real no provedor.
+
+Em uma conta existente, entre com a senha local e vincule o provedor em **Configurações → Segurança e login** antes de usá-lo no acesso. O cadastro por provedor exige verificação de e-mail do Orion e aceite dos documentos. O Orion não associa contas por coincidência de e-mail. Para a Microsoft o padrão é o [tenant de contas pessoais](https://learn.microsoft.com/en-us/dotnet/api/microsoft.identity.client.tenantprofile.tenantid). Um UUID organizacional limita o acesso ao tenant indicado.
+
+### Operação do perfil local com HTTPS
+
+Em uma nova instalação, prepare pastas privadas `.secrets/https` e `.secrets/oauth` com acesso limitado ao operador e ao sistema. Gere um certificado local com `.\backend\.venv\Scripts\python.exe ops/issue_localhost.py`. O script só aceita uma pasta vazia. Confirme o hash SHA-256 do arquivo `localhost.cer` e a identidade do emissor antes de confiar nesse certificado público para o usuário atual do Windows. O certificado dura 180 dias, tem apenas o nome `localhost` e não é uma autoridade certificadora. Nunca importe ou divulgue `server.key`. Para renovar, preserve a pasta anterior e emita outro certificado em uma pasta vazia. Retire a confiança do certificado antigo pelo gerenciador de certificados do usuário, conferindo a impressão digital exata.
+
+```powershell
+$local = @('compose','--env-file','backend/.env.example','-p','ia','-f','compose.yaml','-f','ops/compose.social.yaml')
+docker @local config --quiet
+docker @local up -d --build --wait --wait-timeout 180
+.\backend\.venv\Scripts\python.exe ops/oauth.py check
+```
+
+O perfil HTTPS é exclusivo da estação de desenvolvimento. A URL de cada callback deve começar por `https://localhost:8443`. Os clientes de API e servidores de desenvolvimento que apontavam diretamente para a porta 8000 precisam apontar para a origem HTTPS e usar as origens autorizadas.
 
 O envio externo está adiado. Resend e Brevo são exercitados com transportes simulados. A caixa Mailpit serve para testes locais. Não publique o Compose de desenvolvimento.
 

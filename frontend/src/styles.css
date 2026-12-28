@@ -54,7 +54,12 @@
 }
 @layer components {
   .auth-window {
-    @apply m-auto max-h-[96dvh] w-[min(96vw,31rem)] max-w-[96vw] overflow-hidden rounded-3xl border border-line bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/25 backdrop:backdrop-blur-sm lg:h-[min(94dvh,37rem)] lg:w-[min(94vw,56rem)] lg:has-[input[autocomplete=name]]:h-[min(94dvh,43rem)] lg:open:grid lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)];
+    @apply m-auto max-h-[96dvh] w-[min(96vw,31rem)] max-w-[96vw] overflow-hidden rounded-3xl border border-line bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/25 backdrop:backdrop-blur-sm lg:h-[min(94dvh,37rem)] lg:w-[min(94vw,56rem)] lg:has-[[data-providers]]:h-[min(94dvh,41rem)] lg:has-[input[autocomplete=name]]:h-[min(94dvh,43rem)] lg:open:grid lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)];
+  }
+  @media (width >= 64rem) and (height >= 36rem) {
+    .auth-window:has([data-providers]):has(input[autocomplete='name']) {
+      @apply h-[min(94dvh,49rem)];
+    }
   }
   .auth-content {
     @apply relative flex max-h-[95dvh] min-w-0 flex-col overflow-auto overscroll-contain px-5 pt-12 pb-7 wrap-anywhere sm:px-10 sm:pb-10 lg:px-11 lg:pt-10 lg:pb-6;

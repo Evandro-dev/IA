@@ -10,7 +10,7 @@ from joserfc.errors import JoseError
 from joserfc.jwk import RSAKey
 from pydantic import SecretStr
 
-from app.config import Settings
+from app.config import PERSONAL_TENANT, Settings
 from app.infra.oidc import Provider, configured, subject
 from tests.test_platform import PlatformFixture
 
@@ -46,6 +46,24 @@ class OidcClaims(unittest.TestCase):
                 github_client_id="sample",
                 github_client_secret=SecretStr("sample-secret"),
             )
+
+    def test_personal_microsoft_account(self):
+        origin = "https://localhost:8443"
+        self.assertEqual(Settings.model_fields["microsoft_tenant"].default, PERSONAL_TENANT)
+        for tenant in (PERSONAL_TENANT, "consumers"):
+            settings = Settings(
+                work_mode="development",
+                public_origin=origin,
+                origins=[origin],
+                microsoft_client_id="sample",
+                microsoft_client_secret=SecretStr("sample-secret"),
+                microsoft_tenant=tenant,
+            )
+            provider = configured(settings)["microsoft"]
+            self.assertEqual(
+                provider.issuer, f"https://login.microsoftonline.com/{PERSONAL_TENANT}/v2.0"
+            )
+            self.assertEqual(provider.callback, origin + "/api/v1/auth/oidc/microsoft/callback")
 
     def test_signed_id_token(self):
         p = Provider(
@@ -101,6 +119,23 @@ class OidcClaims(unittest.TestCase):
 
 
 class Federation(PlatformFixture):
+    async def test_setup_only_on_local_development(self):
+        for mode, origin, available in [
+            ("test", "http://localhost:8000", False),
+            ("production", "https://localhost:8443", False),
+            ("development", "https://unrelated.invalid", False),
+            ("development", "https://localhost:8443", True),
+            ("development", "http://127.0.0.1:8000", True),
+        ]:
+            with (
+                patch.object(self.rt.cfg, "work_mode", mode),
+                patch.object(self.rt.cfg, "public_origin", origin),
+            ):
+                opts = (await self.client.get("auth/options")).json()
+                self.assertIs(opts["provider_setup"], available)
+                self.assertEqual(opts["providers"], [])
+                self.assertNotIn("client_secret", str(opts))
+
     async def test_unconfigured(self):
         self.assertEqual((await self.client.get("auth/options")).json()["providers"], [])
         self.assertEqual(

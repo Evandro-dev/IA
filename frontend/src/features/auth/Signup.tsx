@@ -11,11 +11,12 @@ import { notice } from './contracts';
 type Props = {
   social: boolean;
   providers: string[];
+  setup: boolean;
   close: () => void;
   version: string;
   documents: { terms: string; privacy: string };
 };
-export function Signup({ social, providers, close, version, documents }: Props) {
+export function Signup({ social, setup, providers, close, version, documents }: Props) {
   const [email, setEmail] = useState('');
   const [status, done] = useState('');
   const [error, fail] = useState('');
@@ -85,7 +86,7 @@ export function Signup({ social, providers, close, version, documents }: Props) 
                 mesmo provedor.
               </p>
             ) : (
-              <SocialLogin providers={providers} fail={fail} action="register" />
+              <SocialLogin setup={setup} providers={providers} fail={fail} action="register" />
             )}
             <label>
               Nome completo

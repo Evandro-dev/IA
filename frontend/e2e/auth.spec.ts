@@ -190,3 +190,30 @@ test('rotação da galeria, pausa e retomada sem perder o formulário', async ({
   await expect(page.getByRole('button', { name: 'Criar conta', exact: true })).toBeVisible();
   await expect(box.locator('button[aria-label^="Mostrar "]')).toHaveCount(4);
 });
+
+test('ajuda local para configurar os três provedores sem fabricar login', async ({ page }) => {
+  const writes = await guest(page);
+  await page.route('**/auth/options', (r) =>
+    r.fulfill({ json: { ...options, provider_setup: true } }),
+  );
+  await page.goto('/login');
+  for (const name of ['Google', 'Microsoft', 'GitHub']) {
+    await page.getByRole('button', { name: 'Configurar ' + name }).click();
+    const info = page.locator('#provider-setup');
+    await expect(info).toContainText(
+      'https://localhost:8443/api/v1/auth/' +
+        (name === 'GitHub' ? 'oauth' : 'oidc') +
+        '/' +
+        name.toLowerCase() +
+        '/callback',
+    );
+    await expect(info.getByRole('link')).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(info.locator('input')).toHaveCount(0);
+  }
+  expect(writes).toEqual([]);
+  await page.getByRole('link', { name: 'Criar conta' }).click();
+  await page.getByRole('button', { name: 'Configurar Microsoft' }).click();
+  await expect(page.locator('#provider-setup')).toContainText('contas pessoais');
+  await expect(page.locator('input[name=password]')).toHaveCount(1);
+  expect(writes).toEqual([]);
+});

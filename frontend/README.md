@@ -9,6 +9,8 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
+O perfil local de login externo serve a interface compilada diretamente pelo [servidor HTTPS](https://localhost:8443/login). O fluxo OAuth retorna para essa origem. O Vite com o proxy padrão usa o perfil HTTP básico do Compose e não compartilha sessões com o perfil HTTPS.
+
 Acesse [Vite local](http://127.0.0.1:5173). Ele encaminha `/api` para `http://127.0.0.1:8000`. Para outro backend confiável configure `VITE_API_TARGET` antes da execução. Não coloque segredos em variáveis VITE. A sessão fica em cookie HttpOnly. O token CSRF permanece em memória.
 
 ```powershell

@@ -52,6 +52,8 @@ O iniciador Windows procura [PostgreSQL 19.0 portátil da EDB](https://www.enter
 
 ## Docker Compose
 
+Nesta estação, [o login com HTTPS](https://localhost:8443/login) usa a sobreposição `ops/compose.social.yaml`. A página na porta 8000 redireciona para o HTTPS. Para recriar a instalação mantendo o login social, siga o [perfil HTTPS](backend/README.md#operação-do-perfil-local-com-https). O exemplo abaixo inicia o perfil HTTP básico em instalações sem certificado.
+
 Requer engine Linux funcional. O arquivo da raiz `.env` não participa da aplicação. Forneça o arquivo de exemplo explicitamente ao Compose para impedir leitura automática desse arquivo antigo.
 
 ```powershell

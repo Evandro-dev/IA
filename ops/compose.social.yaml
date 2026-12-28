@@ -1,13 +1,29 @@
-# Ativação opcional em loopback com proxy TLS local, sem publicação.
+# Somente no desenvolvimento local. O listener na porta 8000 redireciona a navegação.
 x-private-origin: &private-origin
   PUBLIC_ORIGIN: https://localhost:8443
   ORIGINS: '["https://localhost:8443"]'
 services:
   api:
+    command: ["python", "serve_social.py"]
     environment:
       <<: *private-origin
       IA_SECRETS_DIR: /run/secrets:/run/oauth
+    ports: ["127.0.0.1:8443:8443"]
+    healthcheck:
+      test: ["CMD","python","-c","import ssl,urllib.request as u; u.urlopen('https://localhost:8443/health/ready',context=ssl.create_default_context(cafile='/run/https/server.crt'),timeout=3).close()"]
     volumes:
+      - type: bind
+        source: ./ops/serve_social.py
+        target: /srv/backend/serve_social.py
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./.secrets/https
+        target: /run/https
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ./.secrets/oauth
         target: /run/oauth

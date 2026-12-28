@@ -1,6 +1,7 @@
 import { z } from 'zod';
 export const accessOptions = z.object({
   registration_mode: z.enum(['closed', 'public']),
+  provider_setup: z.boolean().default(false),
   providers: z.array(z.enum(['google', 'microsoft', 'github'])),
   recovery_enabled: z.boolean(),
   version: z.string(),

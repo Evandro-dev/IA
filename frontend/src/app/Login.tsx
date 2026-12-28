@@ -60,7 +60,13 @@ export function Login({ onLogin, close }: { onLogin: (s: Session) => void; close
         aria-describedby={error ? 'login-error' : undefined}
       >
         {hash === '#reactivated' && <p role="status">Exclusão cancelada. Entre novamente.</p>}
-        {!identifier && <SocialLogin providers={options?.providers ?? []} fail={setError} />}
+        {!identifier && (
+          <SocialLogin
+            setup={options?.provider_setup}
+            providers={options?.providers ?? []}
+            fail={setError}
+          />
+        )}
         <label className={identifier ? 'sr-only' : ''}>
           E-mail ou usuário
           <input
@@ -103,16 +109,18 @@ export function Login({ onLogin, close }: { onLogin: (s: Session) => void; close
         <button className={primary + ' mt-2'} type="submit" disabled={busy}>
           {busy ? 'Entrando…' : identifier ? 'Acessar espaço de trabalho' : 'Continuar'}
         </button>
-        {options?.recovery_enabled && (
-          <Link to="/forgot-password" className="text-sm hover:underline">
-            Esqueci minha senha
-          </Link>
-        )}
-        {!identifier && (
-          <Link to="/login#cancel-deletion" className="text-sm text-muted hover:underline">
-            Cancelar exclusão
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center justify-center gap-x-5">
+          {options?.recovery_enabled && (
+            <Link to="/forgot-password" className="text-sm hover:underline">
+              Esqueci minha senha
+            </Link>
+          )}
+          {!identifier && (
+            <Link to="/login#cancel-deletion" className="text-sm text-muted hover:underline">
+              Cancelar exclusão
+            </Link>
+          )}
+        </div>
         {optionsError && (
           <p role="alert" className="text-sm text-muted">
             Outras opções de acesso estão indisponíveis.{' '}

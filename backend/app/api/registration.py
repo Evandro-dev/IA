@@ -63,6 +63,9 @@ async def options(rt: RT):
         "registration_mode": mode,
         "recovery_enabled": active,
         "providers": list(configured(rt.cfg)),
+        "provider_setup": rt.cfg.work_mode == "development"
+        and rt.cfg.public_origin
+        in {"http://127.0.0.1:8000", "http://localhost:8000", "https://localhost:8443"},
         "documents": DOCUMENTS if mode != "closed" else None,
         "version": VERSION,
     }

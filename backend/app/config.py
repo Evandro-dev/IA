@@ -13,6 +13,10 @@ LOCAL_ORIGINS = [
 ]
 
 
+# Microsoft's issuer for personal accounts, including Outlook.com.
+PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad"
+
+
 class Settings(BaseSettings):
     # Load only an explicitly scoped file. Never connect to a historical root DSN implicitly.
     model_config = SettingsConfigDict(
@@ -37,7 +41,7 @@ class Settings(BaseSettings):
     google_client_secret: SecretStr | None = None
     microsoft_client_id: str = ""
     microsoft_client_secret: SecretStr | None = None
-    microsoft_tenant: str = ""
+    microsoft_tenant: str = PERSONAL_TENANT
     registration_enabled: bool = True
 
     @property
@@ -101,6 +105,8 @@ class Settings(BaseSettings):
         if self.microsoft_client_id:
             from uuid import UUID
 
+            if self.microsoft_tenant == "consumers":
+                self.microsoft_tenant = PERSONAL_TENANT
             UUID(self.microsoft_tenant)
         for provider in ("google", "microsoft", "github"):
             cid = getattr(self, provider + "_client_id")
