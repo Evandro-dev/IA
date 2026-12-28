@@ -5,7 +5,7 @@ from typing import Any
 from openai import APIStatusError, APITimeoutError, AsyncOpenAI, omit
 from openai.types.responses import ResponseInputContentParam, ResponseInputParam, ToolParam
 
-from app.config import Settings
+from app.core.config import Settings
 from app.domain.contracts import Fault, Turn
 from app.infra.models import Conversation, Resource
 from app.policies import decide_code_interpreter_policy, decide_web_search_policy

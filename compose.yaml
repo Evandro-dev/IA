@@ -110,7 +110,7 @@ services:
     depends_on: *ready
     stop_grace_period: 100s
     healthcheck:
-      test: ["CMD","python","-c","from app.config import settings; import redis,sys; sys.exit(not redis.Redis.from_url(settings.redis_url.get_secret_value()).exists('ia:v1:worker'))"]
+      test: ["CMD","python","-c","from app.core.config import settings; import redis,sys; sys.exit(not redis.Redis.from_url(settings.redis_url.get_secret_value()).exists('ia:v1:worker'))"]
       interval: 30s
       timeout: 5s
       retries: 5

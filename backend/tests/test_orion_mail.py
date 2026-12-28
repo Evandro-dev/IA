@@ -10,7 +10,7 @@ import httpx2 as http
 from pydantic import ValidationError
 from sqlalchemy import select, update
 
-from app.config import Settings
+from app.core.config import Settings
 from app.infra.identity_models import Attempt, Outbox
 from app.infra.mail_simulation import Simulation
 from app.services.mail_delivery import send_next, sweep_mail

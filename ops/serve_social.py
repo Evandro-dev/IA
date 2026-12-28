@@ -36,7 +36,7 @@ class Redirect(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    from app.config import settings
+    from app.core.config import settings
 
     if settings.work_mode != "development" or settings.public_origin != ORIGIN:
         raise SystemExit("Perfil HTTPS exclusivo para desenvolvimento em localhost.")

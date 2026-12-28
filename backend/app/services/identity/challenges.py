@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings
+from app.core.config import Settings
 from app.domain.contracts import Fault
 from app.infra.identity_models import Challenge, Outbox, PendingSignup, RecoveryEmail
 from app.infra.models import Account, Email

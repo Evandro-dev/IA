@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings
+from app.core.config import Settings
 from app.domain.contracts import Fault, Identity
 from app.infra.models import Account, Audit, Email, Profile, Session
 from app.services.mail_service import MailService

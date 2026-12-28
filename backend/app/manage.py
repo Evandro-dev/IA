@@ -3,7 +3,7 @@ import asyncio
 from datetime import UTC, datetime
 from getpass import getpass
 
-from app.config import settings
+from app.core.config import settings
 from app.domain.contracts import Fault, Login
 from app.infra.models import Account
 from app.infra.resources import resources

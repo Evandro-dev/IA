@@ -10,7 +10,7 @@ from sqlalchemy import select
 from starlette.datastructures import UploadFile
 
 from app.ai.files import TTL, delete_remote, download, inspect_text, upload
-from app.api.boundary import ManagedStream
+from app.api.streaming import ManagedStream
 from app.auth import User, throttle
 from app.domain.contracts import Fault, FileView, Input, missing
 from app.domain.files import validate_header

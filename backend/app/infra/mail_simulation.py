@@ -7,7 +7,7 @@ from typing import Literal
 
 import httpx2 as http
 
-from app.config import Settings
+from app.core.config import Settings
 from app.infra.identity_models import Outbox
 from app.services.mail_templates import render
 

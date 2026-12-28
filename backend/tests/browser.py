@@ -9,7 +9,7 @@ from pathlib import Path
 import uvicorn
 
 from app.auth import hasher
-from app.config import settings
+from app.core.config import settings
 from app.infra.models import Account
 from app.infra.resources import resources
 from app.main import create_app

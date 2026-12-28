@@ -12,7 +12,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.ai.files import delete_remote
-from app.config import settings
+from app.core.config import settings
 from app.domain.contracts import Fault
 from app.infra.models import Conversation, Resource, Run, Session, Task
 from app.infra.resources import Runtime, resources

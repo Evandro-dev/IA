@@ -1,17 +1,14 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, FastAPI, Request
-from openai import OpenAIError
+from fastapi import APIRouter, Depends, FastAPI
 from sqlalchemy import func, select, text
 from starlette.responses import FileResponse
 from starlette.staticfiles import StaticFiles
 
-from app.ai.gateway import upstream
 from app.api import (
     account,
     ai,
-    boundary,
     containers,
     deletion,
     devices,
@@ -29,7 +26,8 @@ from app.api import (
 )
 from app.api.auth import router as auth
 from app.auth import require_admin
-from app.config import Settings, settings
+from app.core import exceptions, middlewares
+from app.core.config import Settings, settings
 from app.infra.models import Run, Task
 from app.infra.resources import RT, resources
 from app.services.mail_events import metrics as mail_metrics
@@ -50,12 +48,8 @@ def create_app(cfg: Settings = settings):
         redoc_url=None,
         openapi_url=None if cfg.work_mode == "production" else "/openapi.json",
     )
-    boundary.install(app, cfg)
-
-    @app.exception_handler(OpenAIError)
-    async def provider_error(_: Request, e: OpenAIError):
-        fault = upstream(e)
-        return boundary.problem(fault.status, fault.code, fault.message)
+    exceptions.install(app)
+    middlewares.install(app, cfg)
 
     api = APIRouter(prefix="/api/v1")
     for router in (

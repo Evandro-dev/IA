@@ -7,7 +7,7 @@ from openai import AsyncOpenAI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.config import Settings
+from app.core.config import Settings
 from app.domain.contracts import Fault, unavailable
 from app.infra.github import GithubOAuth
 from app.infra.oidc import configured

@@ -10,7 +10,7 @@ from authlib.oidc.core import CodeIDToken
 from joserfc import jwt
 from joserfc.jwk import KeySet
 
-from app.config import Settings
+from app.core.config import Settings
 
 
 @dataclass(frozen=True)

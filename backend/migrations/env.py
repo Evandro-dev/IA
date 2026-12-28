@@ -1,7 +1,7 @@
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from app.config import settings
+from app.core.config import settings
 from app.infra import identity_models as identity_models  # noqa: PLC0414
 from app.infra.models import Base
 

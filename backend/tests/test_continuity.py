@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, update
 
-from app.config import Settings
+from app.core.config import Settings
 from app.infra.models import Account, Message, Resource, Run, Session, Summary, Task
 from app.services.context import clip
 from app.services.storage import path_of

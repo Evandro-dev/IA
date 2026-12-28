@@ -16,7 +16,7 @@ VALID_POLICY_LABELS = {
 
 
 def _policy_data_dir() -> Path:
-    from app.config import settings
+    from app.core.config import settings
 
     raw = settings.OPENAI_POLICY_DATA_DIR
     path = Path(raw) if raw else _DEFAULT_POLICY_DATA_DIR

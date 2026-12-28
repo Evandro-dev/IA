@@ -4,7 +4,7 @@ import smtplib
 import ssl
 from email.message import EmailMessage
 
-from app.config import Settings
+from app.core.config import Settings
 from app.services.mail_templates import render
 
 

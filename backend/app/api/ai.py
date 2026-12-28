@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from sqlalchemy import select
 
 from app.ai.catalog import MODES
-from app.api.boundary import ManagedStream
+from app.api.streaming import ManagedStream
 from app.auth import User, throttle
 from app.domain.contracts import FirstTurn, Turn, missing
 from app.infra.models import Conversation, Run

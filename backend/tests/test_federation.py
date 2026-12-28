@@ -10,7 +10,7 @@ from joserfc.errors import JoseError
 from joserfc.jwk import RSAKey
 from pydantic import SecretStr
 
-from app.config import PERSONAL_TENANT, Settings
+from app.core.config import PERSONAL_TENANT, Settings
 from app.infra.oidc import Provider, ProviderProfile, configured, subject
 from app.services.identity.registration import VERSION
 from tests.test_platform import PlatformFixture

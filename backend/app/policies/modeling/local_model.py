@@ -11,7 +11,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Protocol
 
-from app.config import settings
+from app.core.config import settings
 
 from ..shared.text import fold_text, normalize_text
 from .learning import feedback_revision, load_feedback_examples

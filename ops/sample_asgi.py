@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import httpx2
 from app.auth import hasher
-from app.config import settings
+from app.core.config import settings
 from app.infra.models import Account
 from app.main import create_app
 

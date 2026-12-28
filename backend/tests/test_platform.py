@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from app.ai.catalog import ASTRA
 from app.auth import Principal, hasher, throttle
-from app.config import Settings
+from app.core.config import Settings
 from app.domain.contracts import Fault, Identity, Turn
 from app.domain.files import validate_header
 from app.infra.models import Account, Resource, Run, Session
