@@ -6,8 +6,8 @@ import smtplib
 import httpx2 as http
 
 from app.core.runtime import Runtime
+from app.db.models import Outbox
 from app.infra import mail
-from app.infra.identity_models import Outbox
 from app.infra.mail_simulation import Delivery, Simulation
 
 

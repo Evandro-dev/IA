@@ -6,8 +6,7 @@ from uuid import uuid4
 
 from sqlalchemy import select
 
-from app.infra.identity_models import AccountDeletion
-from app.infra.models import Account, Conversation, Resource, Run, Session, Task
+from app.db.models import Account, AccountDeletion, Conversation, Resource, Run, Session, Task
 from app.services.identity.deletion import last_admin
 from app.services.identity.erasure import advance
 from app.services.storage import path_of, sample

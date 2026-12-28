@@ -7,8 +7,8 @@ from sqlalchemy import and_, case, delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.db.models import Conversation, Memory, Project, Run, Summary
 from app.domain.contracts import Fault
-from app.infra.models import Conversation, Memory, Project, Run, Summary
 from app.services.records import idle, owned
 
 

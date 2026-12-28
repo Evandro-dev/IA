@@ -11,9 +11,8 @@ import httpx2 as http
 from sqlalchemy import select
 
 from app.api.identities import BIND, state_key
+from app.db.models import Email, ExternalIdentity
 from app.infra.github import GithubOAuth
-from app.infra.identity_models import ExternalIdentity
-from app.infra.models import Email
 from app.infra.oidc import Provider
 from app.services.identity.registration import VERSION
 from tests.test_platform import PlatformFixture

@@ -6,8 +6,8 @@ from argon2 import PasswordHasher
 from sqlalchemy import select
 
 from app.auth import Principal
+from app.db.models import Account, Session
 from app.domain.contracts import Fault, FirstTurn, Identity, Login
-from app.infra.models import Account, Session
 from app.services.identity.credentials import hasher, validate
 from app.services.stream import start_stream
 from tests.test_platform import PlatformFixture

@@ -5,8 +5,7 @@ from uuid import uuid4
 
 from sqlalchemy import select, update
 
-from app.infra.identity_models import Acceptance, Challenge, Outbox
-from app.infra.models import Email
+from app.db.models import Acceptance, Challenge, Email, Outbox
 from app.services.identity.registration import VERSION
 from app.services.identity.sessions import digest
 from app.services.mail_delivery import send_next

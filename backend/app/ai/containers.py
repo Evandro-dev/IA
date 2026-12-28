@@ -4,8 +4,8 @@ from pathlib import PurePosixPath
 
 from openai import AsyncOpenAI
 
+from app.db.models import Resource
 from app.domain.contracts import Fault
-from app.infra.models import Resource
 
 
 async def create(client: AsyncOpenAI, title: str):

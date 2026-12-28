@@ -14,8 +14,8 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.db.models import Resource
 from app.domain.contracts import Fault, missing
-from app.infra.models import Resource
 
 MIB = 1024**2
 LOCK = 703821

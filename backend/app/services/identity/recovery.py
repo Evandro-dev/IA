@@ -6,10 +6,9 @@ from uuid import UUID
 from sqlalchemy import delete, select
 
 from app.core.runtime import Runtime
+from app.db.models import Account, Audit, Email, RecoveryEmail, Session
 from app.domain.contracts import Fault
 from app.domain.identity import address
-from app.infra.identity_models import RecoveryEmail
-from app.infra.models import Account, Audit, Email, Session
 from app.services.mail_service import MailService
 
 from .challenges import grant, invalid

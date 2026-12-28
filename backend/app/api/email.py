@@ -10,10 +10,9 @@ from app.api.auth import clear
 from app.api.registration import Destination, enabled
 from app.auth import User, throttle
 from app.core.dependencies import RT
+from app.db.models import Audit, Challenge, Email, RecoveryEmail, Session
 from app.domain.contracts import Fault
 from app.domain.identity import Strict, address
-from app.infra.identity_models import Challenge, RecoveryEmail
-from app.infra.models import Audit, Email, Session
 from app.services.identity.challenges import grant, invalid
 from app.services.identity.limits import allowed
 from app.services.identity.sessions import digest, locked, require_recent

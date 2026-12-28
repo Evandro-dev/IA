@@ -6,8 +6,7 @@ from uuid import uuid4
 
 from sqlalchemy import select, update
 
-from app.infra.identity_models import Outbox, PendingSignup
-from app.infra.models import Account, Email
+from app.db.models import Account, Email, Outbox, PendingSignup
 from app.services.identity.limits import MINIMUM_SECONDS
 from app.services.identity.registration import VERSION
 from app.services.identity.sessions import digest

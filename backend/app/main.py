@@ -30,7 +30,7 @@ from app.core import exceptions, middlewares
 from app.core.config import Settings, settings
 from app.core.dependencies import RT
 from app.core.runtime import resources
-from app.infra.models import Run, Task
+from app.db.models import Run, Task
 from app.services.mail_events import metrics as mail_metrics
 
 

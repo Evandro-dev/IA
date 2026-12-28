@@ -8,9 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import COOKIE, User, principal, session_cookie, throttle
 from app.core.dependencies import RT
 from app.core.runtime import Runtime
+from app.db.models import Account, Audit, Email, Session
 from app.domain.contracts import Fault, Identity, Login
 from app.domain.identity import address
-from app.infra.models import Account, Audit, Email, Session
 from app.services.identity.credentials import matches, upgraded_hash
 from app.services.identity.sessions import digest, issue, unauthorized
 

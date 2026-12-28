@@ -11,7 +11,7 @@ import uvicorn
 from app.auth import hasher
 from app.core.config import settings
 from app.core.runtime import resources
-from app.infra.models import Account
+from app.db.models import Account
 from app.main import create_app
 from app.worker import claim, process
 

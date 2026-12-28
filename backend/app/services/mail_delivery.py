@@ -4,8 +4,8 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, func, select, update
 
 from app.core.runtime import Runtime
+from app.db.models import Attempt, Challenge, Outbox, PendingSignup
 from app.domain.contracts import Fault
-from app.infra.identity_models import Attempt, Challenge, Outbox, PendingSignup
 from app.infra.mail_simulation import Simulation
 from app.services.identity.challenges import issue
 

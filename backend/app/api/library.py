@@ -8,6 +8,7 @@ from sqlalchemy import or_, select, tuple_
 from app.ai.files import create_thread
 from app.auth import User
 from app.core.dependencies import RT
+from app.db.models import Conversation, Message, Project, Resource, Run
 from app.domain.contracts import (
     ChatView,
     EditChat,
@@ -15,7 +16,6 @@ from app.domain.contracts import (
     MessageView,
     NewConversation,
 )
-from app.infra.models import Conversation, Message, Project, Resource, Run
 from app.services.memory import invalidate, matches
 from app.services.records import notice, owned, purge
 

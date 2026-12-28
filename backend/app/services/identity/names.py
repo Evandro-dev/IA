@@ -7,8 +7,8 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 
 from app.core.runtime import Runtime
+from app.db.models import Audit
 from app.domain.contracts import Fault
-from app.infra.models import Audit
 
 from .sessions import identity, locked, require_recent
 

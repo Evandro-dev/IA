@@ -9,10 +9,9 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.runtime import Runtime
+from app.db.models import Challenge, Email, ExternalIdentity, Outbox, PendingSignup
 from app.domain.contracts import Fault
 from app.domain.identity import ProfileInput, Strict, address
-from app.infra.identity_models import Challenge, ExternalIdentity, Outbox, PendingSignup
-from app.infra.models import Email
 from app.services.mail_service import MailService
 
 from .challenges import grant, invalid

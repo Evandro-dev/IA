@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from time import perf_counter
 from unittest.mock import patch
 
-from app.infra.models import Email
+from app.db.models import Email
 from app.services.identity.limits import MINIMUM_SECONDS
 from app.services.mail_delivery import send_next
 from tests.test_platform import PlatformFixture

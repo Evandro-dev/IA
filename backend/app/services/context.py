@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.catalog import MODES
 from app.core.config import Settings
+from app.db.models import Conversation, Message, Project, Resource, Run, Summary
 from app.domain.contracts import Turn
-from app.infra.models import Conversation, Message, Project, Resource, Run, Summary
 from app.services.memory import retrieve
 
 VERSION = 2

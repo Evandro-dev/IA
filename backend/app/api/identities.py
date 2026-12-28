@@ -23,11 +23,10 @@ from app.api.social_proof import (
 from app.auth import COOKIE, User, principal, throttle
 from app.core.dependencies import RT
 from app.core.runtime import Runtime
+from app.db.models import Account, ExternalIdentity, Session
 from app.domain.contracts import Fault, Identity, missing
 from app.domain.identity import Strict
 from app.infra import oidc
-from app.infra.identity_models import ExternalIdentity
-from app.infra.models import Account, Session
 from app.services.identity import federation
 from app.services.identity.deletion import cancel_locked
 from app.services.identity.registration import VERSION

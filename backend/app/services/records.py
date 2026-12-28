@@ -3,8 +3,9 @@ from uuid import UUID
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.base import Owned
+from app.db.models import Audit, Conversation, Resource, Run, Task
 from app.domain.contracts import Fault, missing
-from app.infra.models import Audit, Conversation, Owned, Resource, Run, Task
 
 
 async def owned[T: Owned](

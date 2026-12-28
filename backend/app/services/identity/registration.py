@@ -3,9 +3,8 @@ from datetime import UTC, datetime
 from sqlalchemy import delete, update
 
 from app.core.runtime import Runtime
+from app.db.models import Acceptance, Account, Audit, Challenge, Email, Profile, Session
 from app.domain.identity import NewPassword, ProfileInput
-from app.infra.identity_models import Acceptance, Challenge
-from app.infra.models import Account, Audit, Email, Profile, Session
 from app.services.mail_service import MailService
 
 from .challenges import grant, invalid, notify

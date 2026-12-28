@@ -10,29 +10,27 @@ from sqlalchemy import delete, func, select
 
 from app.ai.files import delete_remote
 from app.core.runtime import Runtime
-from app.domain.contracts import Fault
-from app.infra.identity_models import (
+from app.db.models import (
     Acceptance,
-    AccountDeletion,
-    Challenge,
-    ExternalIdentity,
-    Outbox,
-    PendingSignup,
-    RecoveryEmail,
-)
-from app.infra.models import (
     Account,
+    AccountDeletion,
     Audit,
+    Challenge,
     Conversation,
     Email,
+    ExternalIdentity,
     Memory,
+    Outbox,
+    PendingSignup,
     Profile,
     Project,
+    RecoveryEmail,
     Resource,
     Run,
     Session,
     Task,
 )
+from app.domain.contracts import Fault
 from app.services.storage import LOCAL, lock, unlink_last
 
 from .deletion import last_admin

@@ -14,8 +14,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.ai.files import delete_remote
 from app.core.config import settings
 from app.core.runtime import Runtime, resources
+from app.db.models import Conversation, Resource, Run, Session, Task
 from app.domain.contracts import Fault
-from app.infra.models import Conversation, Resource, Run, Session, Task
 from app.policies import (
     decide_code_interpreter_policy,
     decide_web_search_policy,

@@ -7,8 +7,8 @@ from sqlalchemy import delete, select
 from app.api.auth import clear
 from app.auth import User
 from app.core.dependencies import RT
+from app.db.models import Account, Audit, Session
 from app.domain.contracts import missing
-from app.infra.models import Account, Audit, Session
 from app.services.identity.sessions import locked, lookup, require_recent, unauthorized
 
 router = APIRouter(tags=["account"])

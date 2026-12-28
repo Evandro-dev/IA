@@ -5,9 +5,9 @@ from fastapi import APIRouter, Request, Response
 from app.api.auth import clear, login_query, source
 from app.auth import User, throttle
 from app.core.dependencies import RT
+from app.db.models import Account
 from app.domain.contracts import Login
 from app.domain.identity import Strict
-from app.infra.models import Account
 from app.services.identity.credentials import verify_secret
 from app.services.identity.deletion import cancel_locked, last_admin, schedule
 from app.services.identity.sessions import digest, unauthorized

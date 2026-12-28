@@ -4,8 +4,7 @@ from uuid import UUID, uuid4
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.infra.identity_models import Outbox
-from app.infra.models import Account
+from app.db.models import Account, Outbox
 
 from .mail_templates import ALIASES, LINKS, NOTICES, VERSION
 

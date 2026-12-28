@@ -7,7 +7,7 @@ from pathlib import Path
 from sqlalchemy.dialects.postgresql import dialect
 from sqlalchemy.schema import CreateIndex, CreateTable
 
-from app.infra.models import Base
+from app.db.models import metadata
 from app.main import create_app
 
 FIXTURES = Path(__file__).parent / "contracts"
@@ -20,7 +20,7 @@ def persistence_contract():
             "ddl": str(CreateTable(table).compile(dialect=pg)).strip(),
             "indexes": sorted(str(CreateIndex(idx).compile(dialect=pg)) for idx in table.indexes),
         }
-        for name, table in sorted(Base.metadata.tables.items())
+        for name, table in sorted(metadata.tables.items())
     }
 
 

@@ -4,8 +4,8 @@ from pydantic import Field
 from app.api.registration import GRANT, Destination, enabled
 from app.auth import User, throttle
 from app.core.dependencies import RT
+from app.db.models import RecoveryEmail
 from app.domain.identity import Strict
-from app.infra.identity_models import RecoveryEmail
 from app.services.identity.recovery import change_contact, request_contact
 
 router = APIRouter(prefix="/me/recovery", tags=["account"])

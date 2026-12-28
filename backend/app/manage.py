@@ -5,8 +5,8 @@ from getpass import getpass
 
 from app.core.config import settings
 from app.core.runtime import resources
+from app.db.models import Account
 from app.domain.contracts import Fault, Login
-from app.infra.models import Account
 from app.services.identity.credentials import encode
 
 

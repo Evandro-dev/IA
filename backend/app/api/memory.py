@@ -8,8 +8,8 @@ from sqlalchemy import select
 
 from app.auth import User
 from app.core.dependencies import RT
+from app.db.models import Account, Memory
 from app.domain.contracts import Fault, Input
-from app.infra.models import Account, Memory
 from app.services.memory import scope
 from app.services.records import notice
 

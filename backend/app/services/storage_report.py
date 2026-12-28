@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.infra.models import Resource
+from app.db.models import Resource
 from app.services.records import visible_resources
 from app.services.storage import available_local
 

@@ -6,8 +6,8 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from starlette.concurrency import run_in_threadpool
 
+from app.db.models import Account
 from app.domain.contracts import Fault
-from app.infra.models import Account
 
 hasher = PasswordHasher()
 DUMMY = hasher.hash(secrets.token_hex(32))

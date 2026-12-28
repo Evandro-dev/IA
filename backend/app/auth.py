@@ -10,8 +10,8 @@ from sqlalchemy import delete, update
 
 from app.core.dependencies import RT
 from app.core.runtime import Runtime
+from app.db.models import Audit, Session
 from app.domain.contracts import Fault, Identity
-from app.infra.models import Audit, Session
 from app.services.identity.credentials import hasher
 from app.services.identity.sessions import changed_client, digest, identity, lookup, unauthorized
 

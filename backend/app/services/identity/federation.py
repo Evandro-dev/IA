@@ -6,10 +6,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.runtime import Runtime
+from app.db.models import Account, Audit, Email, ExternalIdentity, Session
 from app.domain.contracts import Fault, missing
 from app.domain.identity import ProfileInput, address
-from app.infra.identity_models import ExternalIdentity
-from app.infra.models import Account, Audit, Email, Session
 from app.infra.oidc import Provider
 
 from .challenges import notify

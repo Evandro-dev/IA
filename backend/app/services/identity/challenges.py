@@ -6,9 +6,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.db.models import Account, Challenge, Email, Outbox, PendingSignup, RecoveryEmail
 from app.domain.contracts import Fault
-from app.infra.identity_models import Challenge, Outbox, PendingSignup, RecoveryEmail
-from app.infra.models import Account, Email
 from app.services.mail_service import MailService
 from app.services.mail_templates import ALIASES, LINKS, NOTICES
 
