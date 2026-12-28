@@ -6,9 +6,9 @@ from sqlalchemy import select
 from app.ai.catalog import MODES
 from app.api.streaming import ManagedStream
 from app.auth import User, throttle
+from app.core.dependencies import RT
 from app.domain.contracts import FirstTurn, Turn, missing
 from app.infra.models import Conversation, Run
-from app.infra.resources import RT
 from app.services.stream import start_stream
 
 router = APIRouter(tags=["ai"])

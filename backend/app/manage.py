@@ -4,9 +4,9 @@ from datetime import UTC, datetime
 from getpass import getpass
 
 from app.core.config import settings
+from app.core.runtime import resources
 from app.domain.contracts import Fault, Login
 from app.infra.models import Account
-from app.infra.resources import resources
 from app.services.identity.credentials import encode
 
 

@@ -9,6 +9,7 @@ from app.ai.catalog import MODES
 from app.ai.gateway import check_tools
 from app.ai.metadata import build_metadata_payload
 from app.auth import Principal
+from app.core.runtime import Runtime
 from app.domain.contracts import Fault, FirstTurn, Turn, missing
 from app.infra.models import (
     Audit,
@@ -19,7 +20,6 @@ from app.infra.models import (
     Run,
     Task,
 )
-from app.infra.resources import Runtime
 from app.services.context import build
 from app.services.identity.sessions import locked
 from app.services.storage import expired, local_file, sample

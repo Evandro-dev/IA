@@ -2,10 +2,10 @@ from datetime import UTC, datetime
 
 from sqlalchemy import delete, update
 
+from app.core.runtime import Runtime
 from app.domain.identity import NewPassword, ProfileInput
 from app.infra.identity_models import Acceptance, Challenge
 from app.infra.models import Account, Audit, Email, Profile, Session
-from app.infra.resources import Runtime
 from app.services.mail_service import MailService
 
 from .challenges import grant, invalid, notify

@@ -7,9 +7,9 @@ from pydantic import Field
 from sqlalchemy import select
 
 from app.auth import User
+from app.core.dependencies import RT
 from app.domain.contracts import Fault, Input
 from app.infra.models import Account, Memory
-from app.infra.resources import RT
 from app.services.memory import scope
 from app.services.records import notice
 

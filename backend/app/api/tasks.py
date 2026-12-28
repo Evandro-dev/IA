@@ -5,9 +5,9 @@ from fastapi import APIRouter
 from sqlalchemy import select, true
 
 from app.auth import User
+from app.core.dependencies import RT
 from app.domain.contracts import Fault, TaskAction, TaskInput, missing
 from app.infra.models import Audit, Project, Task
-from app.infra.resources import RT
 from app.services.records import notice, owned
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])

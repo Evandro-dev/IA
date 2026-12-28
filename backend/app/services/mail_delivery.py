@@ -3,10 +3,10 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, select, update
 
+from app.core.runtime import Runtime
 from app.domain.contracts import Fault
 from app.infra.identity_models import Attempt, Challenge, Outbox, PendingSignup
 from app.infra.mail_simulation import Simulation
-from app.infra.resources import Runtime
 from app.services.identity.challenges import issue
 
 from .mail_dispatch import circuit, dispatch

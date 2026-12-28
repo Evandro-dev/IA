@@ -6,9 +6,9 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.ai import containers
 from app.auth import User, throttle
+from app.core.dependencies import RT
 from app.domain.contracts import Fault, FileView, Title, missing
 from app.infra.models import Conversation, Resource
-from app.infra.resources import RT
 from app.services.records import enqueue_cleanup, idle, notice, owned, visible_resources
 from app.services.transfers import prepare
 

@@ -5,13 +5,13 @@ from fastapi import APIRouter, Query
 from sqlalchemy import select
 
 from app.auth import User
+from app.core.dependencies import RT
 from app.domain.contracts import (
     Fault,
     Item,
     Title,
 )
 from app.infra.models import Conversation, Project, Resource, Task
-from app.infra.resources import RT
 from app.services.records import notice, owned
 
 router = APIRouter(tags=["projects"])

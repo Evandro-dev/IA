@@ -12,10 +12,10 @@ from starlette.datastructures import UploadFile
 from app.ai.files import TTL, delete_remote, download, inspect_text, upload
 from app.api.streaming import ManagedStream
 from app.auth import User, throttle
+from app.core.dependencies import RT
 from app.domain.contracts import Fault, FileView, Input, missing
 from app.domain.files import validate_header
 from app.infra.models import Project, Resource
-from app.infra.resources import RT
 from app.services import storage, storage_report
 from app.services.identity.sessions import locked
 from app.services.records import enqueue_cleanup, idle, notice, owned, visible_resources

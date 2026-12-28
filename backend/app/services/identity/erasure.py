@@ -9,6 +9,7 @@ from openai import OpenAIError
 from sqlalchemy import delete, func, select
 
 from app.ai.files import delete_remote
+from app.core.runtime import Runtime
 from app.domain.contracts import Fault
 from app.infra.identity_models import (
     Acceptance,
@@ -32,7 +33,6 @@ from app.infra.models import (
     Session,
     Task,
 )
-from app.infra.resources import Runtime
 from app.services.storage import LOCAL, lock, unlink_last
 
 from .deletion import last_admin

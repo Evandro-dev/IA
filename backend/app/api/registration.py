@@ -6,10 +6,11 @@ from pydantic import Field, SecretStr
 
 from app.api.auth import source
 from app.auth import throttle
+from app.core.dependencies import RT
+from app.core.runtime import Runtime
 from app.domain.contracts import Fault
 from app.domain.identity import NewPassword, Strict
 from app.infra.oidc import configured
-from app.infra.resources import RT, Runtime
 from app.services.identity import enrollment, recovery
 from app.services.identity.challenges import exchange
 from app.services.identity.limits import neutral_response

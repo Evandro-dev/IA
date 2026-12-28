@@ -5,11 +5,11 @@ from uuid import UUID
 
 from sqlalchemy import delete, select
 
+from app.core.runtime import Runtime
 from app.domain.contracts import Fault
 from app.domain.identity import address
 from app.infra.identity_models import RecoveryEmail
 from app.infra.models import Account, Audit, Email, Session
-from app.infra.resources import Runtime
 from app.services.mail_service import MailService
 
 from .challenges import grant, invalid

@@ -3,8 +3,8 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from app.auth import throttle
+from app.core.runtime import Runtime
 from app.domain.contracts import Fault
-from app.infra.resources import Runtime
 
 from .sessions import digest
 

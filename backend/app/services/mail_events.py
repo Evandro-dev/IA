@@ -9,9 +9,9 @@ from pydantic import Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
+from app.core.runtime import Runtime
 from app.domain.identity import Strict
 from app.infra.identity_models import Attempt, MailEvent, Outbox
-from app.infra.resources import Runtime
 
 from .mail_dispatch import circuit
 

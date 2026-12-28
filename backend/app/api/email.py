@@ -9,11 +9,11 @@ from sqlalchemy.exc import IntegrityError
 from app.api.auth import clear
 from app.api.registration import Destination, enabled
 from app.auth import User, throttle
+from app.core.dependencies import RT
 from app.domain.contracts import Fault
 from app.domain.identity import Strict, address
 from app.infra.identity_models import Challenge, RecoveryEmail
 from app.infra.models import Audit, Email, Session
-from app.infra.resources import RT
 from app.services.identity.challenges import grant, invalid
 from app.services.identity.limits import allowed
 from app.services.identity.sessions import digest, locked, require_recent

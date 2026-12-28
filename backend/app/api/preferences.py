@@ -1,9 +1,9 @@
 from fastapi import APIRouter
 
 from app.auth import User
+from app.core.dependencies import RT
 from app.domain.contracts import Input, Mode, missing
 from app.infra.models import Account, Audit
-from app.infra.resources import RT
 
 router = APIRouter(tags=["preferences"])
 

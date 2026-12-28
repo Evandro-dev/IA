@@ -5,10 +5,10 @@ from uuid import UUID
 
 from sqlalchemy import delete, select, text, update
 
+from app.core.runtime import Runtime
 from app.domain.contracts import Fault
 from app.infra.identity_models import AccountDeletion, Challenge, Outbox
 from app.infra.models import Account, Audit, Run, Session, Task
-from app.infra.resources import Runtime
 
 from .challenges import notify
 from .sessions import locked, require_recent, unauthorized

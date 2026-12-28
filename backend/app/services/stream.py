@@ -11,9 +11,9 @@ from sqlalchemy import select
 from app.ai.gateway import events, upstream
 from app.ai.mock import simulated_events
 from app.auth import Principal
+from app.core.runtime import Runtime
 from app.domain.contracts import Fault, Turn
 from app.infra.models import Account, Conversation, Session
-from app.infra.resources import Runtime
 from app.services.identity.sessions import active, unauthorized
 
 from .runs import begin, clear_reference, finish, record_response, reserve_call
