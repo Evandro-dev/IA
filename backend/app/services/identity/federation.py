@@ -80,7 +80,9 @@ async def login(rt: Runtime, p: Provider, subject: str, agent: str):
         return await issue(db, rt.cfg, a, agent, None, p.name)
 
 
-async def reauthenticate(rt: Runtime, owner: UUID, sid: UUID, p: Provider, subject: str):
+async def reauthenticate(
+    rt: Runtime, owner: UUID, sid: UUID, p: Provider, subject: str, purpose: str = "identity"
+):
     async with rt.db.begin() as db:
         a, s = await locked(db, rt.cfg, owner, sid)
         ext = await db.scalar(
@@ -98,6 +100,6 @@ async def reauthenticate(rt: Runtime, owner: UUID, sid: UUID, p: Provider, subje
         token = rotate(s)
         s.authenticated_at = datetime.now(UTC)
         s.reauth_until = s.authenticated_at + timedelta(minutes=rt.cfg.reauth_minutes)
-        s.reauth_purpose = "identity"
-        db.add(Audit(owner=owner, target=sid, event="reauth.identity"))
+        s.reauth_purpose = purpose
+        db.add(Audit(owner=owner, target=sid, event="reauth." + purpose))
         return await identity(db, a, s), token

@@ -50,7 +50,11 @@ NOTICES = {
     ),
     "account_deletion_requested": (
         "Exclusão solicitada",
-        "Recebemos uma solicitação de exclusão da conta.",
+        "Recebemos uma solicitação de exclusão da conta. Para desfazer, selecione Cancelar exclusão na tela de entrada antes do prazo informado.",
+    ),
+    "account_deletion_cancelled": (
+        "Exclusão cancelada",
+        "Sua conta foi reativada. Entre para continuar.",
     ),
     "account_deletion_completed": (
         "Exclusão concluída",

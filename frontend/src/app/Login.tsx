@@ -1,5 +1,6 @@
 import { useRef, useState, type SubmitEvent } from 'react';
-import { Link } from 'react-router';
+import { CancelDeletion } from '@/features/auth/CancelDeletion';
+import { Link, useLocation } from 'react-router';
 import { ArrowRight, Pencil } from 'lucide-react';
 import { change, explain, identity, type Session } from '@shared/api';
 import { primary, field } from '@shared/Dialog';
@@ -42,6 +43,9 @@ export function Login({ onLogin, close }: { onLogin: (s: Session) => void; close
       setBusy(false);
     }
   }
+  const { hash } = useLocation();
+  if (hash === '#cancel-deletion' || hash === '#deletion-pending')
+    return <CancelDeletion providers={options?.providers ?? []} close={close} />;
   const mode = options?.registration_mode;
   return (
     <AuthDialog
@@ -55,6 +59,7 @@ export function Login({ onLogin, close }: { onLogin: (s: Session) => void; close
         aria-busy={busy}
         aria-describedby={error ? 'login-error' : undefined}
       >
+        {hash === '#reactivated' && <p role="status">Exclusão cancelada. Entre novamente.</p>}
         {!identifier && <SocialLogin providers={options?.providers ?? []} fail={setError} />}
         <label className={identifier ? 'sr-only' : ''}>
           E-mail ou usuário
@@ -102,6 +107,11 @@ export function Login({ onLogin, close }: { onLogin: (s: Session) => void; close
         {options?.recovery_enabled && (
           <Link to="/forgot-password" className="text-sm hover:underline">
             Esqueci minha senha
+          </Link>
+        )}
+        {!identifier && (
+          <Link to="/login#cancel-deletion" className="text-sm text-muted hover:underline">
+            Cancelar exclusão
           </Link>
         )}
         {optionsError && (

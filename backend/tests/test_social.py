@@ -11,9 +11,10 @@ import httpx2 as http
 from sqlalchemy import select
 
 from app.api.identities import BIND, state_key
-from app.infra.github import GithubSimulator
+from app.infra.github import GithubOAuth
 from app.infra.identity_models import ExternalIdentity
 from app.infra.models import Email
+from app.infra.oidc import Provider
 from app.services.identity.registration import VERSION
 from app.services.mail_delivery import send_next
 from tests.test_platform import PlatformFixture
@@ -64,7 +65,16 @@ class SocialTests(PlatformFixture):
                 },
             )
 
-        self.sim = GithubSimulator(http.MockTransport(mock), "https://localhost")
+        self.sim = GithubOAuth(
+            Provider(
+                "github",
+                "https://github.com",
+                "test",
+                "test-only",
+                "https://localhost/api/v1/auth/oauth/github/callback",
+            ),
+            http.MockTransport(mock),
+        )
         self.rt = replace(self.rt, github=self.sim)
         self.app.state.runtime = self.rt
         self.body = {
@@ -89,7 +99,14 @@ class SocialTests(PlatformFixture):
         path = await self.start(action)
         res = await self.client.get(path)
         self.assertEqual(res.status_code, 303)
-        self.assertIn("provider-confirm", res.headers["location"])
+        self.assertIn(
+            {
+                "register": "provider-signup",
+                "verify_deletion": "deletion-confirm",
+                "cancel_deletion": "cancel-confirm",
+            }.get(action, "provider-confirm"),
+            res.headers["location"],
+        )
         self.assertIn("provider-error", (await self.client.get(path)).headers["location"])
 
     async def drain(self):
@@ -145,6 +162,23 @@ class SocialTests(PlatformFixture):
         self.client.headers["X-CSRF-Token"] = auth.json()["csrf"]
         item = (await self.client.get("me/identities")).json()[0]
         self.assertEqual((await self.client.delete("me/identities/" + item["id"])).status_code, 409)
+
+        await self.authorize("verify_deletion")
+        confirmed = await self.client.post("auth/oidc/complete", json={})
+        self.client.headers["X-CSRF-Token"] = confirmed.json()["csrf"]
+        self.assertEqual(
+            (await self.client.post("me/deletion", json={"confirmation": "EXCLUIR"})).status_code,
+            202,
+        )
+        await self.authorize("cancel_deletion")
+        self.assertEqual(
+            (await self.client.post("auth/social/cancel-deletion", json={})).status_code, 204
+        )
+        self.assertEqual(
+            (await self.client.post("auth/social/cancel-deletion", json={})).status_code, 403
+        )
+        await self.authorize("login")
+        self.assertEqual((await self.client.post("auth/oidc/complete", json={})).status_code, 200)
 
     async def test_no_merge(self):
         async with self.rt.db.begin() as db:

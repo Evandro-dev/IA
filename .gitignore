@@ -62,3 +62,5 @@ backend/data/objects/
 # Cópias privadas desta instalação
 /_backup_orion_*/
 /IA-REVISAO.zip
+
+/docs/

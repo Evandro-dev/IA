@@ -153,10 +153,26 @@ try {
     await button('Confirmar remoção').click();
     await page.getByText(/E-mail alternativo removido/).waitFor();
   }
+  await button('Excluir conta').click();
+  await page.getByText('30 dias', { exact: true }).waitFor();
+  await capture('exclusao');
+  await page.locator('input[name=password]').fill(next);
+  await page.getByLabel('Digite EXCLUIR para confirmar').fill('excluir');
+  if (await button('Agendar exclusão').isEnabled()) throw Error('Confirmação incorreta');
+  await page.getByLabel('Digite EXCLUIR para confirmar').fill('EXCLUIR');
+  await button('Agendar exclusão').click();
+  await page.getByRole('dialog', { name: 'Exclusão agendada' }).waitFor();
+  await page.getByRole('link', { name: 'Voltar para entrar' }).click();
+  await page.getByRole('link', { name: 'Cancelar exclusão' }).click();
+  await page.locator('input[name=identifier]').fill(email);
+  await page.locator('input[name=password]').fill(next);
+  await button('Cancelar exclusão').click();
+  await page.getByText(/Exclusão cancelada/).waitFor();
+  await login(next);
   if (errors.length) throw new Error(errors.join(','));
   console.log(
     'Inscrição pública' +
-      ', verificação, cadastro, perfil, senha, sessões, armazenamento, recuperação e novo login no piloto local passaram.',
+      ', verificação, cadastro, perfil, senha, sessões, armazenamento, recuperação, exclusão agendada, cancelamento e novo login no piloto local passaram.',
   );
 } finally {
   await browser.close();

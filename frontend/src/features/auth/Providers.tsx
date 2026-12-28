@@ -13,33 +13,36 @@ const labels: Record<string, string> = {
   microsoft: 'Microsoft',
 };
 const methods = z.array(z.object({ provider: z.string(), id: z.uuid() }));
-export async function start(name: string, csrf = '') {
-  if (name !== 'google' && name !== 'microsoft') throw new Error('Provedor indisponível.');
+type Action = 'login' | 'register' | 'link' | 'cancel_deletion' | 'verify_deletion';
+const hosts: Record<string, string> = {
+  github: 'github.com',
+  google: 'accounts.google.com',
+  microsoft: 'login.microsoftonline.com',
+};
+export async function start(name: string, csrf = '', action: Action = csrf ? 'link' : 'login') {
+  if (!Object.hasOwn(hosts, name)) throw new Error('Provedor indisponível.');
   const result = await change(
     'POST',
-    '/auth/oidc/' + name + '/start',
+    (name === 'github' ? '/auth/oauth/' : '/auth/oidc/') + name + '/start',
     csrf,
     z.object({ url: z.url() }),
-    { action: csrf ? 'link' : 'login' },
+    { action },
   );
   const url = new URL(result.url);
-  if (
-    url.protocol !== 'https:' ||
-    url.username ||
-    url.password ||
-    url.host !== (name === 'google' ? 'accounts.google.com' : 'login.microsoftonline.com')
-  )
+  if (url.protocol !== 'https:' || url.username || url.password || url.host !== hosts[name])
     throw new Error('Provedor não autorizado.');
   location.assign(url);
 }
 export function SocialLogin({
   providers,
+  action = 'login',
   fail,
 }: {
   providers: string[];
+  action?: 'login' | 'register' | 'cancel_deletion';
   fail: (s: string) => void;
 }) {
-  const names = providers.filter((name) => name === 'google' || name === 'microsoft');
+  const names = providers.filter((name) => Object.hasOwn(hosts, name));
   const [busy, wait] = useState(false);
   if (!names.length) return null;
   return (
@@ -52,13 +55,18 @@ export function SocialLogin({
           disabled={busy}
           onClick={() => {
             wait(true);
-            void start(name).catch((e: unknown) => {
+            void start(name, '', action).catch((e: unknown) => {
               fail(explain(e));
               wait(false);
             });
           }}
         >
-          Entrar com {labels[name]}
+          {action === 'register'
+            ? 'Criar conta'
+            : action === 'cancel_deletion'
+              ? 'Reativar'
+              : 'Entrar'}{' '}
+          com {labels[name]}
         </button>
       ))}
       <div className="flex items-center gap-3 text-xs text-muted">
@@ -147,33 +155,59 @@ export function ProviderReturn({
   session,
   update,
   failed,
+  hash,
 }: {
   session: Session | null;
   update: Props['update'];
   failed: boolean;
+  hash: string;
 }) {
   const go = useNavigate();
-  const [error, fail] = useState(failed ? 'O provedor não confirmou a operação.' : '');
+  const cancel = hash === '#cancel-confirm';
+  const verify = hash === '#deletion-confirm';
+  const [busy, wait] = useState(false);
+  const [error, fail] = useState(
+    failed || (verify && !session) || (cancel && session)
+      ? 'O provedor não confirmou a operação.'
+      : '',
+  );
   function close() {
-    void go(session ? '/settings/security' : '/login', { replace: true });
+    if (!busy) void go(session ? '/settings/security' : '/login', { replace: true });
+  }
+  async function complete() {
+    if (busy) return;
+    wait(true);
+    try {
+      if (cancel) {
+        await change('POST', '/auth/social/cancel-deletion', '', z.unknown(), {});
+        void go('/login#reactivated', { replace: true });
+        return;
+      }
+      const s = await change('POST', '/auth/oidc/complete', session?.csrf ?? '', identity, {});
+      update(s);
+      void go(
+        verify ? '/settings/account#delete-confirmed' : session ? '/settings/security' : '/',
+        { replace: true },
+      );
+    } catch (e) {
+      fail(explain(e));
+    } finally {
+      wait(false);
+    }
   }
   return (
     <AuthDialog title="Confirmar acesso" close={close}>
       {error ? (
         <p role="alert">{error}</p>
       ) : (
-        <button
-          className={primary}
-          onClick={() =>
-            void change('POST', '/auth/oidc/complete', session?.csrf ?? '', identity, {})
-              .then((s) => {
-                update(s);
-                void go(session ? '/settings/security' : '/', { replace: true });
-              })
-              .catch((e: unknown) => fail(explain(e)))
-          }
-        >
-          {session ? 'Confirmar vínculo' : 'Concluir login'}
+        <button className={primary} disabled={busy} onClick={() => void complete()}>
+          {cancel
+            ? 'Cancelar exclusão'
+            : verify
+              ? 'Voltar à confirmação'
+              : session
+                ? 'Confirmar vínculo'
+                : 'Concluir login'}
         </button>
       )}
     </AuthDialog>

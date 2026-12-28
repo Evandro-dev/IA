@@ -9,7 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.config import Settings
 from app.domain.contracts import Fault, unavailable
-from app.infra.github import GithubSimulator
+from app.infra.github import GithubOAuth
+from app.infra.oidc import configured
 
 
 @dataclass(frozen=True)
@@ -18,7 +19,7 @@ class Runtime:
     sessions: async_sessionmaker[AsyncSession] | None
     cache: Redis | None
     provider: AsyncOpenAI | None
-    github: GithubSimulator | None = None
+    github: GithubOAuth | None = None
 
     @property
     def db(self):
@@ -79,7 +80,8 @@ async def resources(cfg: Settings):
         sessions = (
             async_sessionmaker(engine, expire_on_commit=False) if engine is not None else None
         )
-        yield Runtime(cfg, sessions, redis, client)
+        github = configured(cfg).get("github")
+        yield Runtime(cfg, sessions, redis, client, GithubOAuth(github) if github else None)
     finally:
         if client:
             await client.close()

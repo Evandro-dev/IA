@@ -9,6 +9,7 @@ import { useOptions } from '../auth/options';
 import { Row, Group } from '../settings/Rows';
 import { LoadState } from '../settings/LoadState';
 import { useResource } from '../settings/useResource';
+import { Deletion } from './Deletion';
 import { Username } from './Username';
 import { Recovery } from './Recovery';
 import { EmailChange } from './EmailChange';
@@ -28,7 +29,7 @@ export type AccountProps = {
   exit: () => void;
 };
 
-export function Account({ session, update }: AccountProps) {
+export function Account({ session, update, exit }: AccountProps) {
   const data = useResource('/me', profile);
   const p = data.value;
   const options = useOptions();
@@ -136,6 +137,7 @@ export function Account({ session, update }: AccountProps) {
           </p>
         </details>
       </Group>
+      <Deletion session={session} update={update} exit={exit} />
       {status && (
         <p role="status" className="mt-3 rounded-xl bg-soft p-3">
           {status}

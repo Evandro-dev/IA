@@ -93,10 +93,14 @@ async def upgraded_hash(row: Account, value: str):
         return await run_in_threadpool(hasher.hash, for_policy(row, value))
 
 
-async def matches(row: Account | None, value: str):
+async def verify_secret(row: Account | None, value: str):
     value = for_policy(row, value)
     async with LIMIT:
         valid = await run_in_threadpool(
             verify, row.password_hash if row and row.password_hash else DUMMY, value
         )
-    return bool(valid and row and row.password_hash and row.status == "active")
+    return bool(valid and row and row.password_hash)
+
+
+async def matches(row: Account | None, value: str):
+    return await verify_secret(row, value) and bool(row and row.status == "active")

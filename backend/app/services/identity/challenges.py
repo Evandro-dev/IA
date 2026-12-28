@@ -49,7 +49,11 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
         a = await db.get(Account, job.account_id)
         if (
             not a
-            or a.status != "active"
+            or (a.status != "active" and job.purpose != "account_deletion_requested")
+            or (
+                job.purpose == "account_deletion_requested"
+                and a.security_version != job.security_version
+            )
             or (job.purpose not in NOTICES and a.security_version != job.security_version)
         ):
             raise invalid()

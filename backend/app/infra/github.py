@@ -1,4 +1,4 @@
-"""GitHub OAuth Apps contract. Only explicitly injected offline transports are accepted."""
+"""GitHub OAuth Apps. No provider email or access token enters an Orion session."""
 
 import base64
 import hashlib
@@ -16,19 +16,9 @@ class User(BaseModel):
 
 
 @dataclass(frozen=True, repr=False)
-class GithubSimulator:
-    transport: http.MockTransport
-    origin: str
-
-    @property
-    def provider(self):
-        return Provider(
-            "github",
-            "https://github.com",
-            "test-only",
-            "test-only",
-            self.origin + "/api/v1/auth/oauth/github/callback",
-        )
+class GithubOAuth:
+    provider: Provider
+    transport: http.MockTransport | None = None
 
     def authorization(self, state: str, verifier: str):
         p = self.provider
@@ -52,11 +42,11 @@ class GithubSimulator:
         )
 
     async def resolve(self, code: str, verifier: str):
-        if not isinstance(self.transport, http.MockTransport):
+        if self.transport is not None and not isinstance(self.transport, http.MockTransport):
             raise TypeError("GitHub exige transporte simulado.")
         p = self.provider
         async with http.AsyncClient(
-            transport=self.transport, trust_env=False, follow_redirects=False
+            transport=self.transport, trust_env=False, follow_redirects=False, timeout=8
         ) as client:
             token = await client.post(
                 p.issuer + "/login/oauth/access_token",

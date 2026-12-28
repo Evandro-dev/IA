@@ -45,9 +45,7 @@ def check_documents(data: SocialApplication):
 
 
 async def begin(rt: Runtime, data: SocialApplication, external: tuple[str, str, str] | None = None):
-    if (external is None) != isinstance(data, Application) or (
-        external and rt.cfg.work_mode != "test"
-    ):
+    if (external is None) != isinstance(data, Application):
         raise invalid()
     check_documents(data)
     try:
@@ -120,7 +118,11 @@ async def confirm(rt: Runtime, proof: tuple[str, str], browser: str, request_id:
                 raise invalid()
             now = datetime.now(UTC)
             if pending.provider and rt.cfg.work_mode != "test":
-                raise invalid()
+                from app.infra.oidc import configured
+
+                bound = configured(rt.cfg).get(pending.provider)
+                if not bound or bound.issuer != pending.issuer:
+                    raise invalid()
             account = await create_account(
                 db,
                 generated(),

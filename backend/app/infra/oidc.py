@@ -24,6 +24,8 @@ class Provider:
 
 def configured(cfg: Settings):
     result: dict[str, Provider] = {}
+    if cfg.work_mode == "test":
+        return result
     for name, client, secret in (
         ("google", cfg.google_client_id, cfg.google_client_secret),
         ("microsoft", cfg.microsoft_client_id, cfg.microsoft_client_secret),
@@ -43,6 +45,14 @@ def configured(cfg: Settings):
             client,
             secret.get_secret_value(),
             cfg.public_origin + "/api/v1/auth/oidc/" + name + "/callback",
+        )
+    if cfg.github_client_id and cfg.github_client_secret and cfg.work_mode != "test":
+        result["github"] = Provider(
+            "github",
+            "https://github.com",
+            cfg.github_client_id,
+            cfg.github_client_secret.get_secret_value(),
+            cfg.public_origin + "/api/v1/auth/oauth/github/callback",
         )
     return result
 
@@ -79,7 +89,7 @@ def oauth(p: Provider):
     )
 
 
-async def authorization(p: Provider, state: str, verifier: str, nonce: str):
+async def authorization(p: Provider, state: str, verifier: str, nonce: str, fresh: bool = False):
     doc = await metadata(p)
     async with oauth(p) as client:
         return client.create_authorization_url(
@@ -87,7 +97,8 @@ async def authorization(p: Provider, state: str, verifier: str, nonce: str):
             state=state,
             code_verifier=verifier,
             nonce=nonce,
-            prompt="select_account",
+            prompt="login" if fresh else "select_account",
+            **({"max_age": "0"} if fresh else {}),
         )[0]
 
 

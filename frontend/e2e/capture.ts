@@ -7,7 +7,8 @@ type Scan = {
     options: unknown,
   ) => Promise<{ violations: { id: string; nodes: unknown[] }[]; incomplete: { id: string }[] }>;
 };
-type Screen = 'login' | 'cadastro' | 'verificacao' | 'recuperacao' | 'conta' | 'seguranca';
+type Screen =
+  'login' | 'cadastro' | 'verificacao' | 'recuperacao' | 'conta' | 'seguranca' | 'exclusao';
 
 export async function capturePilot(
   page: Page,

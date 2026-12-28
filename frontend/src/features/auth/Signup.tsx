@@ -5,10 +5,17 @@ import { AuthDialog } from './AuthDialog';
 import { useCooldown } from './useCooldown';
 import { field, primary } from '@shared/Dialog';
 import { Password, validateLength } from './Fields';
+import { SocialLogin } from './Providers';
 import { notice } from './contracts';
 
-type Props = { close: () => void; version: string; documents: { terms: string; privacy: string } };
-export function Signup({ close, version, documents }: Props) {
+type Props = {
+  social: boolean;
+  providers: string[];
+  close: () => void;
+  version: string;
+  documents: { terms: string; privacy: string };
+};
+export function Signup({ social, providers, close, version, documents }: Props) {
   const [email, setEmail] = useState('');
   const [status, done] = useState('');
   const [error, fail] = useState('');
@@ -22,17 +29,21 @@ export function Signup({ close, version, documents }: Props) {
     fail('');
     try {
       const password = data.get('password');
-      if (!status) validateLength(password ?? undefined);
+      if (!status && !social) validateLength(password ?? undefined);
       const result = await change(
         'POST',
-        status ? '/auth/verification/resend' : '/auth/registration/start',
+        status
+          ? '/auth/verification/resend'
+          : social
+            ? '/auth/social/registration'
+            : '/auth/registration/start',
         '',
         notice,
         status
           ? { email }
           : {
               email,
-              password,
+              ...(social ? {} : { password }),
               full_name: data.get('full_name'),
               accept_terms: data.has('terms'),
               read_privacy: data.has('privacy'),
@@ -68,6 +79,14 @@ export function Signup({ close, version, documents }: Props) {
           </div>
         ) : (
           <>
+            {social ? (
+              <p>
+                Confirme seu e-mail para criar uma conta sem senha local. Para entrar depois, use o
+                mesmo provedor.
+              </p>
+            ) : (
+              <SocialLogin providers={providers} fail={fail} action="register" />
+            )}
             <label>
               Nome completo
               <input
@@ -92,10 +111,14 @@ export function Signup({ close, version, documents }: Props) {
                 maxLength={254}
               />
             </label>
-            <Password fresh />
-            <p className="text-xs text-muted">
-              Use de 15 a 256 caracteres. Espaços fazem parte da senha.
-            </p>
+            {!social && (
+              <>
+                <Password fresh />
+                <p className="text-xs text-muted">
+                  Use de 15 a 256 caracteres. Espaços fazem parte da senha.
+                </p>
+              </>
+            )}
             <details>
               <summary>Documentos do piloto local</summary>
               <p className="my-3">{documents.terms}</p>
@@ -123,7 +146,12 @@ export function Signup({ close, version, documents }: Props) {
                 ? 'Reenviar link'
                 : 'Criar conta'}
         </button>
-        {status && (
+        {social && !status && (
+          <Link className="text-center underline" to="/register" replace>
+            Recomeçar o cadastro
+          </Link>
+        )}
+        {status && !social && (
           <button
             type="button"
             disabled={busy}

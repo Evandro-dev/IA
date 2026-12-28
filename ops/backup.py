@@ -9,7 +9,9 @@ import subprocess
 import tarfile
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
+
+from restore_guard import read_markers, replay
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = ["docker", "compose", "--env-file", "backend/.env.example"]
@@ -34,7 +36,7 @@ def sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def verify(folder, expected, output=None):
+def verify(folder, expected, output=None, retired=frozenset()):
     seen = set()
     with tarfile.open(folder / "objects.tar", mode="r|") as archive:
         for item in archive:
@@ -48,7 +50,7 @@ def verify(folder, expected, output=None):
             src = archive.extractfile(item)
             if not src:
                 raise ValueError("Objeto ausente")
-            if output:
+            if output and item.name.split("/")[0] not in retired:
                 target = output / item.name
                 target.parent.mkdir(exist_ok=True, parents=True)
                 with target.open("xb") as out:
@@ -141,6 +143,8 @@ def backup(compose):
         )
     manifest = {
         "revision": revision,
+        "source": "validation" if compose == TEST else "main",
+        "retired": sorted(read_markers(compose)),
         "objects": len(keys),
         "sha256": {k: sha(folder / k) for k in ("ia.dump", "objects.tar")},
     }
@@ -149,7 +153,18 @@ def backup(compose):
     return folder
 
 
-def drill(folder):
+def drill(folder, source=None):
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf8"))
+    if any(sha(folder / name) != manifest["sha256"][name] for name in ("ia.dump", "objects.tar")):
+        raise ValueError("Backup corrompido")
+    origin = manifest.get("source")
+    if not origin and not source:
+        raise ValueError("Informe source=COMPOSE ou source=TEST para cópias antigas.")
+    which = TEST if origin == "validation" else COMPOSE if origin == "main" else source
+    if which not in (TEST, COMPOSE):
+        raise ValueError("Ambiente desconhecido")
+    retired = read_markers(which) | {UUID(hex=x).hex for x in manifest.get("retired", [])}
+
     # Only new, isolated targets. Never start a worker or expose the restored data.
     name = "ia_recovery_" + uuid4().hex[:12]
     admin = 'export PGPASSWORD="$(cat /run/secrets/postgres_password)" && exec '
@@ -165,7 +180,8 @@ def drill(folder):
     keys = subprocess.check_output(
         TEST + PG + [DB + "psql -XqAtw -U ia -d " + name + ' -c "' + sql + '"'], cwd=ROOT, text=True
     ).splitlines()
-    verify(folder, set(keys), folder / "restored")
+    replay(TEST + PG + [DB + "psql -XqAtw -v ON_ERROR_STOP=1 -U ia -d "], name, retired)
+    verify(folder, set(keys), folder / ("restored-" + name), retired)
     print("Restauração isolada conferida", name, len(keys), "objetos")
 
 

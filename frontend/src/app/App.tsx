@@ -34,7 +34,8 @@ export function App() {
   const { session, state, update, retry } = useSession();
   const { pathname, hash } = useLocation();
   const returning =
-    pathname === '/login' && ['#provider-confirm', '#provider-error'].includes(hash);
+    pathname === '/login' &&
+    ['#provider-confirm', '#provider-error', '#deletion-confirm', '#cancel-confirm'].includes(hash);
   const go = useNavigate();
   const [caps, setCaps] = useState<Capabilities>(),
     [error, fail] = useState('');
@@ -231,7 +232,12 @@ export function App() {
       </div>
       <Suspense fallback={<p role="status">Carregando acesso…</p>}>
         {returning && state === 'ready' && (
-          <ProviderReturn session={session} update={update} failed={hash === '#provider-error'} />
+          <ProviderReturn
+            hash={hash}
+            session={session}
+            update={update}
+            failed={hash === '#provider-error'}
+          />
         )}
         {login && (
           <Login
@@ -247,7 +253,7 @@ export function App() {
       <Suspense fallback={null}>
         {access && (
           <Access
-            key={pathname + proofVersion}
+            key={pathname + hash + proofVersion}
             session={session}
             update={(s) => (s ? update(s) : exit())}
             close={close}

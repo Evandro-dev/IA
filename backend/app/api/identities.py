@@ -17,9 +17,11 @@ from app.domain.contracts import Fault, Identity, missing
 from app.domain.identity import Strict
 from app.infra import oidc
 from app.infra.identity_models import ExternalIdentity
-from app.infra.models import Session
+from app.infra.models import Account, Session
 from app.infra.resources import RT, Runtime
 from app.services.identity import enrollment, federation
+from app.services.identity.deletion import cancel_locked
+from app.services.identity.limits import neutral_response
 from app.services.identity.sessions import digest, locked, lookup, require_recent
 
 router = APIRouter(tags=["identity"])
@@ -27,11 +29,15 @@ BIND = "__Host-ia_oidc"
 
 
 class Start(Strict):
-    action: Literal["login", "link", "register", "reauthenticate"]
+    action: Literal[
+        "login", "link", "register", "reauthenticate", "verify_deletion", "cancel_deletion"
+    ]
 
 
 def provider(rt: Runtime, name: str):
-    if name == "github" and rt.cfg.work_mode == "test" and rt.github is not None:
+    if name == "github":
+        if not rt.github or (rt.cfg.work_mode == "test") != (rt.github.transport is not None):
+            raise missing()
         return rt.github.provider
     p = oidc.configured(rt.cfg).get(name)
     if not p:
@@ -87,11 +93,11 @@ async def start_oidc(name: str, body: Start, rt: RT, request: Request, response:
 
 async def begin(name: str, body: Start, rt: RT, request: Request, response: Response):
     p = provider(rt, name)
-    if body.action == "register" and (rt.cfg.work_mode != "test" or rt.cfg.signup_mode != "public"):
+    if body.action == "register" and rt.cfg.signup_mode != "public":
         raise denied()
     await throttle(rt, "oidc:" + source(request), 10)
     sid = ""
-    if body.action in ("link", "reauthenticate"):
+    if body.action in ("link", "reauthenticate", "verify_deletion"):
         u = await principal(request, rt, request.cookies.get(COOKIE))
         async with rt.db() as db:
             _, s = await locked(db, rt.cfg, u.id, u.session)
@@ -106,7 +112,13 @@ async def begin(name: str, body: Start, rt: RT, request: Request, response: Resp
         url = (
             rt.github.authorization(state, verifier)
             if name == "github" and rt.github
-            else await oidc.authorization(p, state, verifier, nonce)
+            else await oidc.authorization(
+                p,
+                state,
+                verifier,
+                nonce,
+                body.action in ("reauthenticate", "verify_deletion", "cancel_deletion"),
+            )
         )
     except AuthlibBaseError, HTTPError, JoseError, TypeError, KeyError, ValueError, OSError:
         # Provider exceptions may include client credentials or query parameters.
@@ -164,11 +176,23 @@ async def callback(
     await rt.redis.set(
         state_key("finish", pending, ""),
         json.dumps(
-            {"action": tx["action"], "name": name, "sid": tx["sid"], "sub": sub, "issuer": p.issuer}
+            {
+                "action": tx["action"],
+                "name": name,
+                "sid": tx["sid"],
+                "sub": sub,
+                "issuer": p.issuer,
+                "client": p.client_id,
+            }
         ),
         ex=90,
     )
-    response = RedirectResponse("/login#provider-confirm", 303)
+    destination = {
+        "register": "/register#provider-signup",
+        "verify_deletion": "/login#deletion-confirm",
+        "cancel_deletion": "/login#cancel-confirm",
+    }.get(tx["action"], "/login#provider-confirm")
+    response = RedirectResponse(destination, 303)
     response.set_cookie(BIND, pending, secure=True, httponly=True, samesite="strict", max_age=90)
     return response
 
@@ -180,15 +204,24 @@ async def complete(request: Request, response: Response, rt: RT) -> Identity:
         raise denied()
     tx = json.loads(value)
     p = provider(rt, tx["name"])
-    if tx["action"] == "register" or p.issuer != tx["issuer"]:
+    if tx.get("client") != p.client_id:
+        raise denied()
+    if tx["action"] in ("register", "cancel_deletion") or p.issuer != tx["issuer"]:
         raise denied()
     response.delete_cookie(BIND, httponly=True, secure=True, samesite="strict")
     if tx["sid"]:
         user = await principal(request, rt, request.cookies.get(COOKIE))
         if str(user.session) != tx["sid"]:
             raise denied()
-        if tx["action"] == "reauthenticate":
-            view, token = await federation.reauthenticate(rt, user.id, user.session, p, tx["sub"])
+        if tx["action"] in ("reauthenticate", "verify_deletion"):
+            view, token = await federation.reauthenticate(
+                rt,
+                user.id,
+                user.session,
+                p,
+                tx["sub"],
+                "deletion" if tx["action"] == "verify_deletion" else "identity",
+            )
             cookie(rt, response, token, view)
             return view
         await federation.link(rt, user.id, user.session, p, tx["sub"])
@@ -204,7 +237,7 @@ async def complete(request: Request, response: Response, rt: RT) -> Identity:
 async def social_signup(
     body: enrollment.SocialApplication, rt: RT, request: Request, response: Response
 ):
-    if rt.cfg.work_mode != "test" or rt.cfg.signup_mode != "public" or await signed_in(request, rt):
+    if rt.cfg.signup_mode != "public" or await signed_in(request, rt):
         raise denied()
     await throttle(rt, "start:" + source(request), 10)
     value = await rt.redis.getdel(state_key("finish", request.cookies.get(BIND, ""), ""))
@@ -212,10 +245,41 @@ async def social_signup(
         raise denied()
     tx = json.loads(value)
     p = provider(rt, tx["name"])
+    if tx.get("client") != p.client_id:
+        raise denied()
     if tx["sid"] or tx["action"] != "register" or tx["issuer"] != p.issuer:
         raise denied()
     response.delete_cookie(BIND, httponly=True, secure=True, samesite="strict")
-    secret = await enrollment.begin(rt, body, (p.name, p.issuer, tx["sub"]))
+    async with neutral_response("signup"):
+        secret = await enrollment.begin(rt, body, (p.name, p.issuer, tx["sub"]))
     if secret:
         bind_browser(rt, response, secret)
     return NOTICE
+
+
+@router.post("/auth/social/cancel-deletion", status_code=204)
+async def cancel_social(request: Request, response: Response, rt: RT):
+    value = await rt.redis.getdel(state_key("finish", request.cookies.get(BIND, ""), ""))
+    if not value or await signed_in(request, rt):
+        raise denied()
+    tx = json.loads(value)
+    p = provider(rt, tx["name"])
+    if tx.get("client") != p.client_id:
+        raise denied()
+    if tx["sid"] or tx["action"] != "cancel_deletion" or p.issuer != tx["issuer"]:
+        raise denied()
+    async with rt.db.begin() as db:
+        account = await db.scalar(
+            select(Account)
+            .join(ExternalIdentity)
+            .where(
+                ExternalIdentity.provider == p.name,
+                ExternalIdentity.issuer == p.issuer,
+                ExternalIdentity.subject == tx["sub"],
+            )
+            .with_for_update()
+        )
+        if not account:
+            raise denied()
+        await cancel_locked(db, account)
+    response.delete_cookie(BIND, httponly=True, secure=True, samesite="strict")

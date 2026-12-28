@@ -32,7 +32,7 @@ export function Access({
   update: (s: Session | null) => void;
   close: () => void;
 }) {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const proof = currentProof();
   const [step, setStep] = useState<Step>(
     pathname === '/verify' ? 'verify' : pathname === '/register' ? 'help' : 'forgot',
@@ -61,7 +61,7 @@ export function Access({
       }
       if (step === 'signup') {
         await change('POST', '/auth/registration/complete', csrf, z.unknown(), { request_id: id });
-        setStatus('Conta criada. Entre com o e-mail confirmado.');
+        setStatus('Conta criada. Entre com seu método de acesso.');
         setStep('done');
         return;
       }
@@ -111,7 +111,15 @@ export function Access({
     }
   }
   if (step === 'help' && options?.registration_mode === 'public' && options.documents)
-    return <Signup close={close} documents={options.documents} version={options.version} />;
+    return (
+      <Signup
+        social={hash === '#provider-signup'}
+        providers={options.providers}
+        close={close}
+        documents={options.documents}
+        version={options.version}
+      />
+    );
   const disabled =
     (step === 'verify' && !proof?.token) ||
     step === 'help' ||
@@ -137,9 +145,7 @@ export function Access({
               : 'Link ausente ou inválido. Abra novamente a mensagem ou solicite um novo link.'}
           </p>
         )}
-        {step === 'signup' && (
-          <p>Seu e-mail foi confirmado. Ative a conta para entrar com sua senha.</p>
-        )}
+        {step === 'signup' && <p>Seu e-mail foi confirmado. Ative a conta para entrar.</p>}
         {optionsError && step === 'help' && (
           <p role="alert">
             Opções de cadastro indisponíveis.{' '}

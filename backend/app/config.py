@@ -27,7 +27,10 @@ class Settings(BaseSettings):
     origins: list[str] = LOCAL_ORIGINS
     hosts: list[str] = ["localhost", "127.0.0.1"]
     session_idle_minutes: int = Field(60, ge=5, le=1440)
+    deletion_days: int = Field(30, ge=1, le=365)
     reauth_minutes: int = Field(5, ge=1, le=15)
+    github_client_id: str = ""
+    github_client_secret: SecretStr | None = None
     google_client_id: str = ""
     google_client_secret: SecretStr | None = None
     microsoft_client_id: str = ""
@@ -89,10 +92,19 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def check_boundary(self):
-        if (self.google_client_id or self.microsoft_client_id) and (
+        if (self.google_client_id or self.microsoft_client_id or self.github_client_id) and (
             not self.public_origin.startswith("https://") or self.public_origin not in self.origins
         ):
             raise ValueError("Login social exige origem pública HTTPS autorizada.")
+        if self.microsoft_client_id:
+            from uuid import UUID
+
+            UUID(self.microsoft_tenant)
+        for provider in ("google", "microsoft", "github"):
+            cid = getattr(self, provider + "_client_id")
+            secret = getattr(self, provider + "_client_secret")
+            if bool(cid.strip()) != bool(secret and secret.get_secret_value().strip()):
+                raise ValueError("Credenciais de aplicativo incompletas.")
         if self.mail_backend == "test" and self.work_mode != "test":
             raise ValueError("Correio de teste fora do ambiente de teste.")
         if self.mail_backend != "disabled" and self.public_origin not in self.origins:

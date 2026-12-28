@@ -20,7 +20,7 @@ def cookie(rt: Runtime, response: Response, token: str, view: Identity):
         COOKIE,
         token,
         httponly=True,
-        secure=rt.cfg.work_mode == "production",
+        secure=rt.cfg.work_mode == "production" or rt.cfg.public_origin.startswith("https://"),
         samesite="strict",
         max_age=max(0, int((view.expires_at - datetime.now(UTC)).total_seconds())),
     )
@@ -28,7 +28,10 @@ def cookie(rt: Runtime, response: Response, token: str, view: Identity):
 
 def clear(rt: Runtime, response: Response):
     response.delete_cookie(
-        COOKIE, secure=rt.cfg.work_mode == "production", httponly=True, samesite="strict"
+        COOKIE,
+        secure=rt.cfg.work_mode == "production" or rt.cfg.public_origin.startswith("https://"),
+        httponly=True,
+        samesite="strict",
     )
 
 
@@ -36,9 +39,7 @@ def source(request: Request):
     return digest(request.client.host if request.client else "local")
 
 
-@router.post("/login")
-async def login(payload: Login, request: Request, response: Response, rt: RT) -> Identity:
-    await throttle(rt, "login:" + source(request), 10)
+def login_query(payload: Login):
     key = (payload.identifier or payload.username or "").strip().lower()
     if "@" in key:
         try:
@@ -48,6 +49,13 @@ async def login(payload: Login, request: Request, response: Response, rt: RT) ->
         query = select(Account).join(Email).where(Email.comparison_key == key)
     else:
         query = select(Account).where(func.lower(Account.username) == key)
+    return key, query
+
+
+@router.post("/login")
+async def login(payload: Login, request: Request, response: Response, rt: RT) -> Identity:
+    await throttle(rt, "login:" + source(request), 10)
+    key, query = login_query(payload)
     failures = "ia:v1:login:failed:" + digest(key)
     if int(await rt.redis.get(failures) or 0) >= 5:
         await throttle(rt, "slow:" + digest(key), 1)

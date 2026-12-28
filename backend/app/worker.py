@@ -21,6 +21,7 @@ from app.policies import (
     decide_web_search_policy,
     run_policy_evaluation,
 )
+from app.services.identity.erasure import erase_next
 from app.services.mail_delivery import send_next, sweep_mail
 from app.services.records import enqueue_cleanup, notice, purge
 from app.services.storage import LOCAL, reconcile, unlink_last
@@ -199,6 +200,7 @@ async def serve():
                         scan = loop.time() + 3600
                         await reconcile(rt)
                     await send_next(rt)
+                    await erase_next(rt)
                     task = await claim(rt)
                     if task:
                         await process(rt, task)

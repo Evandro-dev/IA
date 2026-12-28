@@ -33,7 +33,7 @@ class EditProfile(ProfileInput):
 
 class Reauth(Strict):
     password: SecretStr = Field(min_length=1, max_length=256)
-    purpose: Literal["sessions", "email", "identity", "username", "recovery"]
+    purpose: Literal["sessions", "email", "identity", "username", "recovery", "deletion"]
 
 
 class UsernameChange(Strict):

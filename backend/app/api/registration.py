@@ -85,7 +85,7 @@ async def consume(body: Proof, rt: RT, request: Request, response: Response):
         secret,
         path="/api/v1",
         httponly=True,
-        secure=rt.cfg.work_mode == "production",
+        secure=rt.cfg.work_mode == "production" or rt.cfg.public_origin.startswith("https://"),
         samesite="strict",
         max_age=max(0, int((end - datetime.now(UTC)).total_seconds())),
     )
