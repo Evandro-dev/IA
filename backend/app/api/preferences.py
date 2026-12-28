@@ -1,9 +1,8 @@
 from fastapi import APIRouter
 
+import app.services.identity.preferences as use_cases
 from app.auth import User
 from app.core.dependencies import RT
-from app.db.models import Account, Audit
-from app.domain.exceptions import missing
 from app.schemas.identity.preferences import Preferences
 
 router = APIRouter(tags=["preferences"])
@@ -11,20 +10,9 @@ router = APIRouter(tags=["preferences"])
 
 @router.get("/settings")
 async def settings(rt: RT, user: User) -> Preferences:
-    async with rt.db() as db:
-        row = await db.get(Account, user.id)
-        if not row:
-            raise missing()
-        return Preferences.model_validate({"mode": row.preferences.get("mode", "auto")})
+    return await use_cases.settings(rt, user)
 
 
 @router.put("/settings")
 async def update(rt: RT, user: User, body: Preferences) -> Preferences:
-    async with rt.db.begin() as db:
-        row = await db.get(Account, user.id, with_for_update=True)
-        if not row:
-            raise missing()
-        row.preferences = {**row.preferences, **body.model_dump()}
-        row.preferences_version += 1
-        db.add(Audit(owner=user.id, target=user.id, event="settings.updated"))
-        return body
+    return await use_cases.update(rt, user, body)

@@ -10,9 +10,10 @@ from starlette.datastructures import UploadFile
 from app.ai.files import TTL, download, inspect_text, upload
 from app.core.runtime import Runtime
 from app.db.models import Resource
+from app.db.repositories.audit import notice
+from app.db.repositories.ownership import owned
 from app.domain.exceptions import missing
 from app.domain.files import validate_header
-from app.services.records import notice, owned
 from app.services.storage import LOCAL, path_of, publish, verify
 
 

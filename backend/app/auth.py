@@ -1,33 +1,24 @@
 import secrets
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
-from uuid import UUID
 
 from fastapi import Depends, Request, Security
 from fastapi.security import APIKeyCookie
 from sqlalchemy import delete, update
 
 from app.core.dependencies import RT
+from app.core.principal import Principal
 from app.core.runtime import Runtime
 from app.db.models import Audit, Session
 from app.domain.exceptions import Fault
-from app.schemas.identity.auth import Identity
 from app.services.identity.credentials import hasher
 from app.services.identity.sessions import changed_client, digest, identity, lookup, unauthorized
 
-__all__ = ["Principal", "User", "hasher", "require_admin", "throttle"]
+__all__ = ["User", "hasher", "require_admin", "throttle"]
 COOKIE = "ia_session"
 WINDOW = """local n = redis.call('INCR',KEYS[1])
 if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end
 return n"""
-
-
-@dataclass(frozen=True)
-class Principal:
-    id: UUID
-    session: UUID
-    identity: Identity
 
 
 async def throttle(rt: Runtime, key: str, limit: int, seconds: int = 60):

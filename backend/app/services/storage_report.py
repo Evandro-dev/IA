@@ -7,7 +7,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Resource
-from app.services.records import visible_resources
+from app.db.repositories.ownership import visible_resources
 from app.services.storage import available_local
 
 Category = Literal["files", "images"]

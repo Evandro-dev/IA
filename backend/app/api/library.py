@@ -9,10 +9,12 @@ from app.ai.files import create_thread
 from app.auth import User
 from app.core.dependencies import RT
 from app.db.models import Conversation, Message, Project, Resource, Run
+from app.db.repositories.audit import notice
+from app.db.repositories.ownership import owned
 from app.schemas.common import Item
 from app.schemas.workspace.conversations import ChatView, EditChat, MessageView, NewConversation
 from app.services.memory import invalidate, matches
-from app.services.records import notice, owned, purge
+from app.services.records import purge
 
 router = APIRouter(tags=["library"])
 Limit = Annotated[int, Query(ge=1, le=100)]

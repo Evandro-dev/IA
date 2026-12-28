@@ -462,7 +462,7 @@ class Continuity(PlatformFixture):
             )
 
     async def test_delete_during_stream(self):
-        from app.auth import Principal
+        from app.core.principal import Principal
         from app.schemas.ai.responses import FirstTurn
         from app.schemas.identity.auth import Identity
         from app.services.stream import start_stream

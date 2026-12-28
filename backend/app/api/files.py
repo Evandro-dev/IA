@@ -14,13 +14,15 @@ from app.api.streaming import ManagedStream
 from app.auth import User, throttle
 from app.core.dependencies import RT
 from app.db.models import Project, Resource
+from app.db.repositories.audit import notice
+from app.db.repositories.ownership import idle, owned, visible_resources
 from app.domain.exceptions import Fault, missing
 from app.domain.files import validate_header
 from app.schemas.workspace.files import FileView
 from app.schemas.workspace.retention import Keep
 from app.services import storage, storage_report
 from app.services.identity.sessions import locked
-from app.services.records import enqueue_cleanup, idle, notice, owned, visible_resources
+from app.services.records import enqueue_cleanup
 
 router = APIRouter(prefix="/files", tags=["files"])
 

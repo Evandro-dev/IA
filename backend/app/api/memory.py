@@ -8,10 +8,10 @@ from sqlalchemy import select
 from app.auth import User
 from app.core.dependencies import RT
 from app.db.models import Account, Memory
+from app.db.repositories.audit import notice
 from app.domain.exceptions import Fault
 from app.schemas.workspace.memory import Note
 from app.services.memory import scope
-from app.services.records import notice
 
 router = APIRouter(tags=["memory"])
 Key = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,60}$")]

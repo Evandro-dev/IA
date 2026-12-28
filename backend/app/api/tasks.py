@@ -7,9 +7,10 @@ from sqlalchemy import select, true
 from app.auth import User
 from app.core.dependencies import RT
 from app.db.models import Audit, Project, Task
+from app.db.repositories.audit import notice
+from app.db.repositories.ownership import owned
 from app.domain.exceptions import Fault, missing
 from app.schemas.workspace.tasks import TaskAction, TaskInput
-from app.services.records import notice, owned
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 PUBLIC = ("policy_eval", "tool_plan")

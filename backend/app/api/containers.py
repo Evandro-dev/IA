@@ -8,10 +8,12 @@ from app.ai import containers
 from app.auth import User, throttle
 from app.core.dependencies import RT
 from app.db.models import Conversation, Resource
+from app.db.repositories.audit import notice
+from app.db.repositories.ownership import idle, owned, visible_resources
 from app.domain.exceptions import Fault, missing
 from app.schemas.common import Title
 from app.schemas.workspace.files import FileView
-from app.services.records import enqueue_cleanup, idle, notice, owned, visible_resources
+from app.services.records import enqueue_cleanup
 from app.services.transfers import prepare
 
 router = APIRouter(prefix="/containers", tags=["containers"])

@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.db.models import Conversation, Memory, Project, Run, Summary
+from app.db.repositories.ownership import idle, owned
 from app.domain.exceptions import Fault
-from app.services.records import idle, owned
 
 
 def matches(column, query: str):

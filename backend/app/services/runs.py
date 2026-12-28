@@ -8,16 +8,17 @@ from sqlalchemy.dialects.postgresql import insert
 from app.ai.catalog import MODES
 from app.ai.gateway import check_tools
 from app.ai.metadata import build_metadata_payload
-from app.auth import Principal
+from app.core.principal import Principal
 from app.core.runtime import Runtime
 from app.db.models import Audit, Conversation, Message, Project, Resource, Run, Task
+from app.db.repositories.audit import notice
+from app.db.repositories.ownership import idle, owned
 from app.domain.exceptions import Fault, missing
 from app.schemas.ai.responses import FirstTurn, Turn
 from app.services.context import build
 from app.services.identity.sessions import locked
+from app.services.records import purge
 from app.services.storage import expired, local_file, sample
-
-from .records import idle, notice, owned, purge
 
 
 async def reserve_call(rt: Runtime, user: Principal):

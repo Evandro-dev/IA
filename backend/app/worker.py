@@ -15,6 +15,7 @@ from app.ai.files import delete_remote
 from app.core.config import settings
 from app.core.runtime import Runtime, resources
 from app.db.models import Conversation, Resource, Run, Session, Task
+from app.db.repositories.audit import notice
 from app.domain.exceptions import Fault
 from app.policies import (
     decide_code_interpreter_policy,
@@ -23,7 +24,7 @@ from app.policies import (
 )
 from app.services.identity.erasure import erase_next
 from app.services.mail_delivery import send_next, sweep_mail
-from app.services.records import enqueue_cleanup, notice, purge
+from app.services.records import enqueue_cleanup, purge
 from app.services.storage import LOCAL, reconcile, unlink_last
 from app.services.transfers import capture
 

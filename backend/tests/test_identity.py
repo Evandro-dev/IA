@@ -5,7 +5,7 @@ from uuid import uuid4
 from argon2 import PasswordHasher
 from sqlalchemy import select
 
-from app.auth import Principal
+from app.core.principal import Principal
 from app.db.models import Account, Session
 from app.domain.exceptions import Fault
 from app.schemas.ai.responses import FirstTurn
