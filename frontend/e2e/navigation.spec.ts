@@ -361,7 +361,7 @@ test('Google abre o chat sem formulário e permite mudar o usuário sem senha lo
     const origin = new URL(page.url()).origin;
     return r.fulfill({
       contentType: 'text/html',
-      body: '<script>location.replace("' + origin + '/login#' + path + '")</script>',
+      body: '<script>location.replace("' + origin + '/login?oauth=return#' + path + '")</script>',
     });
   });
   await page.route('**/api/v1/auth/oidc/complete', (r) => {
@@ -457,7 +457,7 @@ test('confirmação social de sessões não encerra acessos por si só', async (
       body:
         '<script>location.replace("' +
         new URL(page.url()).origin +
-        '/login#provider-sessions")</script>',
+        '/login?oauth=return#provider-sessions")</script>',
     }),
   );
   await page.route('**/api/v1/auth/oidc/complete', (r) => {

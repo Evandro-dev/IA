@@ -3,6 +3,8 @@ import json
 import os
 import unittest
 from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -37,6 +39,31 @@ class BoundaryTests(unittest.TestCase):
         self.assertFalse(any("stream?" in key for key in spec["paths"]))
         self.assertEqual(self.client.get(API + "/conversations").status_code, 401)
         self.assertEqual(self.client.get(API + "/admin/policies/eval").status_code, 401)
+
+    def test_static_entry_and_oauth_return_never_reuse_old_build(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        dist = root / "frontend" / "dist"
+        (dist / "assets").mkdir(parents=True)
+        shell = '<link rel="stylesheet" href="/assets/index-new.css">'
+        (dist / "index.html").write_text(shell, encoding="utf8")
+        (dist / "assets" / "index-new.css").write_text("body{}", encoding="utf8")
+        with patch("app.main.__file__", str(root / "backend" / "app" / "main.py")):
+            app = create_app(Settings(work_mode="test"))
+        client = self.enterContext(TestClient(app, base_url="http://localhost"))
+        for path in ("/", "/login", "/login?oauth=return", "/register", "/settings/account"):
+            response = client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.text, shell)
+            self.assertEqual(response.headers["cache-control"], "no-store")
+        live = client.get("/assets/index-new.css")
+        self.assertEqual(live.status_code, 200)
+        self.assertTrue(live.headers["content-type"].startswith("text/css"))
+        self.assertEqual(live.headers["x-content-type-options"], "nosniff")
+        old = client.get("/assets/index-old.css")
+        self.assertEqual(old.status_code, 404)
+        self.assertEqual(old.content, b"")
+        self.assertEqual(old.headers["cache-control"], "no-store")
+        self.assertEqual(client.get(API + "/unknown").json()["code"], "http_error")
 
     def test_headers_and_preflight(self):
         result = self.client.head("/health/live", headers={"X-Client-Request-Id": "invalid"})

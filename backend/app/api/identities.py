@@ -168,12 +168,18 @@ async def callback_oidc(
     return await callback(name, rt, request, state, code, iss)
 
 
+def browser_return(fragment: str):
+    # A fragment alone shares the HTTP cache key of /login, including older cached shells.
+    # This fixed, public URL contains no authorization parameters or session identifiers.
+    return RedirectResponse("/login?oauth=return#" + fragment, 303)
+
+
 async def callback(
     name: str, rt: RT, request: Request, state: str = "", code: str = "", iss: str | None = None
 ):
     p = provider(rt, name)
     browser = request.cookies.get(BIND, "")
-    failure = RedirectResponse("/login#provider-error", 303)
+    failure = browser_return("provider-error")
     if not browser or not state:
         return failure
     value = await rt.redis.getdel(state_key(name, browser, state))
@@ -210,14 +216,14 @@ async def callback(
         ex=90,
     )
     destination = {
-        "login": "/login#provider-login",
-        "register": "/login#provider-login",
-        "verify_username": "/login#provider-username",
-        "verify_sessions": "/login#provider-sessions",
-        "verify_deletion": "/login#deletion-confirm",
-        "cancel_deletion": "/login#cancel-confirm",
-    }.get(tx["action"], "/login#provider-confirm")
-    response = RedirectResponse(destination, 303)
+        "login": "provider-login",
+        "register": "provider-login",
+        "verify_username": "provider-username",
+        "verify_sessions": "provider-sessions",
+        "verify_deletion": "deletion-confirm",
+        "cancel_deletion": "cancel-confirm",
+    }.get(tx["action"], "provider-confirm")
+    response = browser_return(destination)
     response.set_cookie(BIND, pending, secure=True, httponly=True, samesite="strict", max_age=90)
     return response
 

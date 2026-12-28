@@ -12,7 +12,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import JSONResponse, StreamingResponse
+from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import Settings
@@ -74,7 +74,12 @@ class Boundary:
                         "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
                     }
                 )
-                if scope["path"].startswith("/api/"):
+                # HTML points to build-specific Vite files. Never reuse the previous entry page.
+                if (
+                    scope["path"].startswith("/api/")
+                    or status >= 400
+                    or h.get("content-type", "").startswith("text/html")
+                ):
                     h["Cache-Control"] = "no-store"
                 if self.cfg.work_mode == "production":
                     h["Strict-Transport-Security"] = "max-age=31536000"
@@ -118,7 +123,9 @@ def install(app: FastAPI, cfg: Settings):
         return response
 
     @app.exception_handler(HTTPException)
-    async def http(_: Request, e: HTTPException):
+    async def http(request: Request, e: HTTPException):
+        if e.status_code == 404 and request.url.path.startswith("/assets/"):
+            return Response(status_code=404)
         return problem(e.status_code, "http_error", "Requisição recusada.")
 
     @app.exception_handler(RequestValidationError)

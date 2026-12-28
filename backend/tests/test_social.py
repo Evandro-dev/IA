@@ -255,7 +255,9 @@ class SocialTests(PlatformFixture):
         self.assertTrue(0 < await self.rt.redis.ttl(key) <= 300)
         await self.rt.redis.pexpire(key, 1)
         await asyncio.sleep(0.02)
-        self.assertEqual((await self.client.get(path)).headers["location"], "/login#provider-error")
+        self.assertEqual(
+            (await self.client.get(path)).headers["location"], "/login?oauth=return#provider-error"
+        )
         self.assertEqual((await self.client.post("auth/oidc/complete", json={})).status_code, 403)
 
     async def test_wrong_state_and_verifier(self):

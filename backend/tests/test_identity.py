@@ -165,7 +165,11 @@ class IdentityTests(PlatformFixture):
         self.assertEqual(len((await self.client.get("me/sessions")).json()), 1)
         self.client.cookies.clear()
         self.client.cookies.set("ia_session", old)
+        guest = await self.client.get("auth/session?optional=true")
+        self.assertEqual(guest.status_code, 200)
+        self.assertIsNone(guest.json())
         self.assertEqual((await self.client.get("auth/session")).status_code, 401)
+        self.assertEqual((await self.client.get("me/sessions")).status_code, 401)
 
     async def test_different_browser_and_os_revoke_exact_session(self):
         self.client.headers["User-Agent"] = "Mozilla/5.0 (Macintosh) Chrome/123"

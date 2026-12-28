@@ -34,7 +34,7 @@ Na raiz, execute `.\backend\.venv\Scripts\python.exe ops/oauth.py google`, subst
 
 **Entrar** e **Criar conta** seguem o mesmo retorno. O botão social informa sobre a criação de conta e o aceite dos documentos, disponíveis antes do clique. A interface envia `accepted_version` para o início da autorização somente com documentos disponíveis. O servidor guarda a versão válida no estado temporário e confere novamente a política de inscrição no retorno. A inscrição local por senha mantém seus próprios aceites e a prova de e-mail.
 
-1. O servidor confere provedor, navegador, estado de uso único, PKCE e os dados do provedor. No OpenID Connect, verifica também assinatura, audiência, emissor e nonce. O retorno não transporta dados do perfil nem provas no fragmento da URL.
+1. O servidor confere provedor, navegador, estado de uso único, PKCE e os dados do provedor. No OpenID Connect, verifica também assinatura, audiência, emissor e nonce. Após o provedor, o navegador abre `/login?oauth=return` com o fragmento da operação. O parâmetro fixo evita reutilizar uma cópia antiga de `/login`. O retorno não transporta dados do perfil nem provas no fragmento da URL. O servidor aplica `Cache-Control: no-store` ao HTML, aos erros e à API. O endereço de callback registrado no provedor permanece o mesmo.
 2. A interface chama `POST /api/v1/auth/oidc/complete` uma vez com `mode=access`. Se o emissor e o identificador já estiverem vinculados, a sessão usa a conta ativa existente, inclusive ao vir de **Criar conta**. Os dados do perfil editado são preservados.
 3. Para uma identidade nova, com inscrição aberta e aceite vigente, conta, perfil, vínculo, aceites e sessão são gravados juntos. A conta inicia sem senha local e sem privilégios de administração. Nome ausente recebe um valor editável. A falta de e-mail confiável permite acesso pelo provedor, sem definir um destino de recuperação.
 4. Um e-mail verificado já ocupado gera conflito. Para preservar uma conta local, entre nela antes de escolher **Segurança e login → Vincular**. A instalação não combina contas pelo e-mail. Cadastros antigos que aguardam a prova de e-mail continuam podendo concluí-la.
@@ -44,6 +44,8 @@ Para novas contas, um endereço do [Google](https://developers.google.com/identi
 Para a Microsoft o padrão é o [tenant de contas pessoais](https://learn.microsoft.com/en-us/dotnet/api/microsoft.identity.client.tenantprofile.tenantid). Um UUID organizacional limita o acesso ao tenant indicado.
 
 ### Operação do perfil local com HTTPS
+
+A consulta inicial `GET /api/v1/auth/session?optional=true` devolve `200 null` para visitantes ou sessões vencidas e revogadas. A consulta obrigatória e os recursos privados continuam exigindo uma sessão válida. Se uma autorização expirar, inicie outra pelo botão de entrada.
 
 #### Conta e sessões
 

@@ -181,7 +181,9 @@ class Federation(PlatformFixture):
             result = await self.client.get(path)
             self.assertEqual(
                 result.headers["location"],
-                "/login#provider-login" if action == "login" else "/login#provider-confirm",
+                "/login?oauth=return#provider-login"
+                if action == "login"
+                else "/login?oauth=return#provider-confirm",
             )
             self.assertIn("provider-error", (await self.client.get(path)).headers["location"])
             return await self.client.post(
@@ -248,7 +250,9 @@ class Federation(PlatformFixture):
                         response = await self.client.get(
                             prefix + "/callback?state=" + state + "&code=testing"
                         )
-                        self.assertEqual(response.headers["location"], "/login#provider-login")
+                        self.assertEqual(
+                            response.headers["location"], "/login?oauth=return#provider-login"
+                        )
                         return await self.client.post("auth/oidc/complete", json={"mode": "access"})
 
                     self.assertEqual((await complete("login", "obsolete")).status_code, 403)

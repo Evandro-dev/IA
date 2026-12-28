@@ -103,9 +103,13 @@ async def current(
     token: Annotated[str | None, Security(session_cookie)],
     optional: bool = False,
 ) -> Identity | None:
-    if optional and not token:
-        return None
-    return (await principal(request, rt, token)).identity
+    try:
+        return (await principal(request, rt, token)).identity
+    except Fault as exc:
+        # Browser bootstrap can see a cookie from a revoked or idle session.
+        if optional and exc.status == 401:
+            return None
+        raise
 
 
 @router.delete("/session", status_code=204)
