@@ -59,10 +59,7 @@ async def main():
         start = time.process_time()
         for _ in range(7):
             await asyncio.gather(
-                *(
-                    login(client, name)
-                    for client, name in zip(clients, names, strict=True)
-                )
+                *(login(client, name) for client, name in zip(clients, names, strict=True))
             )
         for i in range(10):
             c = clients[i % 3]

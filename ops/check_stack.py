@@ -13,7 +13,7 @@ from backup import ROOT, TEST
 
 origin = "http://127.0.0.1:48081"
 client = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-headers = {"Origin": "http://localhost:8000"}
+headers = {"Origin": origin}
 
 
 def call(path, data=None, method=None):

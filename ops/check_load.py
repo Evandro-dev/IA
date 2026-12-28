@@ -9,9 +9,7 @@ from backup import COMPOSE, PG, ROOT, TEST
 
 
 def image(compose):
-    container = subprocess.check_output(
-        compose + ["ps", "-q", "api"], cwd=ROOT, text=True
-    ).strip()
+    container = subprocess.check_output(compose + ["ps", "-q", "api"], cwd=ROOT, text=True).strip()
     if not re.fullmatch("[a-f0-9]{12,64}", container):
         raise RuntimeError("API indisponível")
     return subprocess.check_output(
@@ -24,9 +22,7 @@ def probe(tag):
         raise ValueError("Use o ID de uma imagem local")
     name = "ia_bench_" + uuid4().hex[:12]
     admin = 'export PGPASSWORD="$(cat /run/secrets/postgres_password)" && exec '
-    subprocess.run(
-        TEST + PG + [admin + "createdb -U postgres -O ia " + name], cwd=ROOT, check=True
-    )
+    subprocess.run(TEST + PG + [admin + "createdb -U postgres -O ia " + name], cwd=ROOT, check=True)
     cmd = [
         "docker",
         "run",
