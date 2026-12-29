@@ -5,10 +5,10 @@ from collections.abc import AsyncGenerator
 from contextlib import suppress
 
 from openai import AsyncOpenAI, NotFoundError, OpenAIError
-from starlette.datastructures import UploadFile
 
 from app.db.models import Resource
 from app.domain.exceptions import Fault
+from app.domain.uploads import IncomingFile
 
 PART = 8 * 1024**2
 TTL = 86400
@@ -18,7 +18,7 @@ async def create_thread(client: AsyncOpenAI) -> str:
     return (await client.conversations.create()).id
 
 
-async def inspect_text(file: UploadFile):
+async def inspect_text(file: IncomingFile):
     decoder = getincrementaldecoder("utf-8")()
     tail = b""
     try:
@@ -39,7 +39,7 @@ async def inspect_text(file: UploadFile):
         await file.seek(0)
 
 
-async def upload(client: AsyncOpenAI, file: UploadFile, name: str, mime: str, size: int) -> str:
+async def upload(client: AsyncOpenAI, file: IncomingFile, name: str, mime: str, size: int) -> str:
     if size <= PART:
         result = await client.files.create(
             file=(name, await file.read(), mime),

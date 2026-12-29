@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.db.models import Account, AccountDeletion, Conversation, Resource, Run, Session, Task
 from app.services.identity.deletion import last_admin
 from app.services.identity.erasure import advance
-from app.services.storage import path_of, sample
+from app.services.storage.objects import path_of, sample
 from tests.test_platform import PlatformFixture
 
 

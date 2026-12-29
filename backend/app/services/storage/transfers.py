@@ -14,7 +14,7 @@ from app.db.repositories.audit import notice
 from app.db.repositories.ownership import owned
 from app.domain.exceptions import missing
 from app.domain.files import validate_header
-from app.services.storage import LOCAL, path_of, publish, verify
+from app.services.storage.objects import LOCAL, path_of, publish, verify
 
 
 async def prepare(rt: Runtime, files: list[Resource]):

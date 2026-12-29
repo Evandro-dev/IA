@@ -16,9 +16,9 @@ from app.db.models import Account, Conversation, Session
 from app.domain.exceptions import Fault
 from app.schemas.ai.responses import Turn
 from app.services.identity.sessions import active, unauthorized
+from app.services.storage.transfers import prepare
 
 from .runs import begin, clear_reference, finish, record_response, reserve_call
-from .transfers import prepare
 
 
 def encode(name: str, data: dict[str, Any]) -> bytes:

@@ -30,8 +30,9 @@ from app.db.models import (
     Session,
     Task,
 )
+from app.db.repositories.storage import lock
 from app.domain.exceptions import Fault
-from app.services.storage import LOCAL, lock, unlink_last
+from app.services.storage.objects import LOCAL, unlink_last
 
 from .deletion import last_admin
 

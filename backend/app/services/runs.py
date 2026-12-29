@@ -18,7 +18,7 @@ from app.schemas.ai.responses import FirstTurn, Turn
 from app.services.context import build
 from app.services.identity.sessions import locked
 from app.services.records import purge
-from app.services.storage import expired, local_file, sample
+from app.services.storage.objects import expired, local_file, sample
 
 
 async def reserve_call(rt: Runtime, user: Principal):

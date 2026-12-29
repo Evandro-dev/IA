@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Resource
 from app.db.repositories.ownership import visible_resources
-from app.services.storage import available_local
+from app.db.repositories.storage import available_local
 
 Category = Literal["files", "images"]
 PAGE = 50

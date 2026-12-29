@@ -1,3 +1,5 @@
+import app.db.repositories.storage as objects
+
 """Private, owner-scoped content. PostgreSQL serializes publishing and cleanup."""
 
 import asyncio
@@ -10,15 +12,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.db.models import Resource
+from app.db.repositories.storage import lock, usage
 from app.domain.exceptions import Fault, missing
 
 MIB = 1024**2
-LOCK = 703821
 LOCAL = "local:"
 
 
@@ -42,37 +43,10 @@ def path_of(cfg: Settings, item: Resource):
     return path
 
 
-async def lock(db: AsyncSession):
-    await db.execute(text(f"select pg_advisory_xact_lock({LOCK})"))
-
-
 def expired(item: Resource) -> bool:
     if item.digest and (item.saved or item.conversation_id or item.project_id):
         return False
     return item.expires_at is not None and item.expires_at <= datetime.now(UTC)
-
-
-def available_local():
-    # Expiry of a remote reference is independent from the local object.
-    return (
-        Resource.digest.is_(None)
-        | Resource.saved.is_(True)
-        | Resource.conversation_id.is_not(None)
-        | Resource.project_id.is_not(None)
-        | Resource.expires_at.is_(None)
-        | (Resource.expires_at > func.now())
-    )
-
-
-async def usage(db: AsyncSession, owner: UUID | None):
-    query = (
-        select(Resource.owner, Resource.digest, func.max(Resource.size).label("size"))
-        .where(Resource.digest.is_not(None))
-        .group_by(Resource.owner, Resource.digest)
-    )
-    if owner:
-        query = query.where(Resource.owner == owner)
-    return int(await db.scalar(select(func.sum(query.subquery().c.size))) or 0)
 
 
 def verify(path: Path, digest: str):
@@ -115,11 +89,7 @@ async def publish(
         if authorize:
             await authorize()
         await lock(db)
-        exists = await db.scalar(
-            select(Resource.id)
-            .where(Resource.owner == item.owner, Resource.digest == digest)
-            .limit(1)
-        )
+        exists = await objects.existing(db, item.owner, digest)
         if not exists and (
             await usage(db, item.owner) + size > cfg.storage_user_mib * MIB
             or await usage(db, None) + size > cfg.storage_total_mib * MIB
@@ -159,11 +129,7 @@ async def unlink_last(db: AsyncSession, cfg: Settings, item: Resource):
     if not item.digest:
         return
     await lock(db)
-    other = await db.scalar(
-        select(Resource.id)
-        .where(Resource.owner == item.owner, Resource.digest == item.digest, Resource.id != item.id)
-        .limit(1)
-    )
+    other = await objects.other_reference(db, item)
     if not other:
         try:
             path = await asyncio.to_thread(path_of, cfg, item)
@@ -227,16 +193,11 @@ async def reconcile(rt):
     cutoff = (datetime.now(UTC) - timedelta(hours=rt.cfg.temporary_hours)).timestamp()
     entries = await asyncio.to_thread(candidates, rt.cfg.objects_dir, cutoff)
     count = 0
-    from sqlalchemy import tuple_
 
     async with rt.db() as db:
         for index in range(0, len(entries), 250):
             batch = entries[index : index + 250]
-            matches = await db.execute(
-                select(Resource.owner, Resource.digest)
-                .where(tuple_(Resource.owner, Resource.digest).in_(batch))
-                .distinct()
-            )
+            matches = await objects.referenced(db, batch)
             count += len(batch) - len(matches.all())
     # Keep unidentified published objects intact for recovery. No file contents or paths in Redis.
     await rt.redis.set("ia:v1:storage:orphans", str(count), ex=7200)

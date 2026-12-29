@@ -25,8 +25,8 @@ from app.policies import (
 from app.services.identity.erasure import erase_next
 from app.services.mail_delivery import send_next, sweep_mail
 from app.services.records import enqueue_cleanup, purge
-from app.services.storage import LOCAL, reconcile, unlink_last
-from app.services.transfers import capture
+from app.services.storage.objects import LOCAL, reconcile, unlink_last
+from app.services.storage.transfers import capture
 
 
 async def maintain(rt: Runtime):

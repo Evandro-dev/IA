@@ -13,7 +13,7 @@ from sqlalchemy import func, select, update
 from app.core.config import Settings
 from app.db.models import Account, Message, Resource, Run, Session, Summary, Task
 from app.services.context import clip
-from app.services.storage import path_of
+from app.services.storage.objects import path_of
 from app.worker import claim, maintain, process
 from tests.test_platform import PlatformFixture
 
@@ -269,13 +269,13 @@ class Continuity(PlatformFixture):
         self.assertEqual((await self.client.get("files/storage/usage")).json()["used"], 0)
 
     async def test_session_revoked_during_upload(self):
-        from app.api.files import inspect_text
+        from app.services.storage.files import inspect_text
 
         async def revoke(file):
             await inspect_text(file)
             self.assertEqual((await self.client.delete("auth/session")).status_code, 204)
 
-        with patch("app.api.files.inspect_text", side_effect=revoke):
+        with patch("app.services.storage.files.inspect_text", side_effect=revoke):
             result = await self.client.post(
                 "files", files={"file": ("upload.txt", b"private", "text/plain")}
             )
@@ -363,7 +363,9 @@ class Continuity(PlatformFixture):
         )
         self.assertEqual(rejected.status_code, 507)
         self.assertEqual(rejected.json()["code"], "quota_storage")
-        with patch("app.services.storage.shutil.disk_usage", return_value=SimpleNamespace(free=1)):
+        with patch(
+            "app.services.storage.objects.shutil.disk_usage", return_value=SimpleNamespace(free=1)
+        ):
             rejected = await self.client.post(
                 "files", files={"file": ("new.txt", b"abc", "text/plain")}
             )
@@ -498,7 +500,7 @@ class Continuity(PlatformFixture):
 
     async def test_reject_unsafe_library_transfer_before_provider(self):
         from app.domain.exceptions import Fault
-        from app.services.transfers import prepare
+        from app.services.storage.transfers import prepare
 
         f = await self.upload()
         async with self.sim.db() as db:
@@ -552,7 +554,7 @@ class Continuity(PlatformFixture):
     async def test_orphan_and_safety(self):
         import os
 
-        from app.services.storage import reconcile
+        from app.services.storage.objects import reconcile
 
         f = await self.upload()
         async with self.sim.db() as db:
