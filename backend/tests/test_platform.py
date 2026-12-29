@@ -134,7 +134,7 @@ class PlatformFixture(unittest.IsolatedAsyncioTestCase):
         async def isolated_limit(rt, key, limit, seconds=60):
             await throttle(rt, f"fixture:{self.name}:{key}", limit, seconds)
 
-        for module in ("services.identity.limits", "api.identities"):
+        for module in ("services.identity.limits", "api.identity.identities"):
             self.enterContext(patch(f"app.{module}.throttle", new=isolated_limit))
         self.password = uuid4().hex
         self.account = Account(

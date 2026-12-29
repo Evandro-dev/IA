@@ -10,10 +10,11 @@ from uuid import uuid4
 import httpx2 as http
 from sqlalchemy import select
 
-from app.api.identities import BIND, state_key
+from app.core.auth import BIND
 from app.db.models import Email, ExternalIdentity
 from app.infra.github import GithubOAuth
 from app.infra.oidc import Provider
+from app.services.identity.oauth import state_key
 from app.services.identity.registration import VERSION
 from tests.test_platform import PlatformFixture
 

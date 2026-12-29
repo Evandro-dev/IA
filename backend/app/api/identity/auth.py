@@ -2,8 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Request, Response, Security
 
-from app.api.cookies import clear, cookie, source
-from app.core.auth import COOKIE, session_cookie
+from app.core.auth import COOKIE, clear, cookie, session_cookie, source
 from app.core.dependencies import RT, User, get_current_user
 from app.domain.exceptions import Fault
 from app.schemas.identity.auth import Identity, Login

@@ -2,11 +2,9 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Request, Response
 
-from app.api.cookies import source
+from app.core.auth import BROWSER, GRANT, bind_browser, proof, source
 from app.core.dependencies import RT
 from app.core.rate_limit import throttle
-from app.core.runtime import Runtime
-from app.domain.exceptions import Fault
 from app.infra.oidc import configured
 from app.schemas.identity.base import NewPassword
 from app.schemas.identity.enrollment import Application, Completion
@@ -14,33 +12,10 @@ from app.schemas.identity.registration import Destination, Proof, RecoveryReques
 from app.services.identity import enrollment, recovery
 from app.services.identity.challenges import exchange_token
 from app.services.identity.limits import neutral_response
-from app.services.identity.registration import DOCUMENTS, VERSION, reset
+from app.services.identity.registration import DOCUMENTS, VERSION, enabled, reset
 
 router = APIRouter(prefix="/auth", tags=["registration"])
-GRANT = "ia_grant"
-BROWSER = "ia_enrollment"
 NOTICE = {"message": "Se o endereço for elegível, enviaremos um link. Abra-o neste navegador."}
-
-
-def proof(request: Request):
-    return request.cookies.get(GRANT, ""), request.headers.get("x-csrf-token", "")
-
-
-def enabled(rt: Runtime, registration=False):
-    if rt.cfg.mail_backend == "disabled" or (registration and rt.cfg.signup_mode == "closed"):
-        raise Fault(403, "closed", "Operação não disponível nesta instalação.")
-
-
-def bind_browser(rt: Runtime, response: Response, secret: str):
-    response.set_cookie(
-        BROWSER,
-        secret,
-        path="/api/v1/auth",
-        max_age=rt.cfg.verification_minutes * 60,
-        httponly=True,
-        samesite="strict",
-        secure=rt.cfg.public_origin.startswith("https://"),
-    )
 
 
 @router.get("/options")

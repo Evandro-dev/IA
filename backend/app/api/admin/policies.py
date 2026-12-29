@@ -4,18 +4,17 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Query
 
-from app.policies.ci import normalize_code_interpreter_policy
-from app.policies.search import normalize_web_search_policy
-from app.schemas.admin.policies import PolicyFeedbackBody, PolicyPreviewBody
-
-from ..policies import (
+from app.policies import (
     decide_code_interpreter_policy,
     decide_web_search_policy,
     get_embedding_backend_status,
     predict_local_label,
     run_policy_evaluation,
 )
-from ..policies.modeling.learning import VALID_POLICY_LABELS, record_policy_feedback
+from app.policies.ci import normalize_code_interpreter_policy
+from app.policies.modeling.learning import VALID_POLICY_LABELS, record_policy_feedback
+from app.policies.search import normalize_web_search_policy
+from app.schemas.admin.policies import PolicyFeedbackBody, PolicyPreviewBody
 
 router = APIRouter(prefix="/admin/policies", tags=["ai-policy"])
 

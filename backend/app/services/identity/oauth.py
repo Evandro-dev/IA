@@ -1,0 +1,149 @@
+import json
+import secrets
+
+from authlib.common.errors import AuthlibBaseError
+from httpx2 import HTTPError
+from joserfc.errors import JoseError
+
+from app.core.runtime import Runtime
+from app.domain.exceptions import Fault, missing
+from app.infra import oidc
+from app.schemas.identity.base import Strict
+from app.schemas.identity.identities import Start
+from app.services.identity.registration import VERSION
+from app.services.identity.sessions import digest
+from app.services.identity.social import denied
+
+PURPOSE = {
+    "verify_username": "username",
+    "verify_sessions": "sessions",
+    "verify_deletion": "deletion",
+    "reauthenticate": "identity",
+}
+
+
+def provider(rt: Runtime, name: str):
+    if name == "github":
+        if not rt.github or (rt.cfg.work_mode == "test") != (rt.github.transport is not None):
+            raise missing()
+        return rt.github.provider
+    p = oidc.configured(rt.cfg).get(name)
+    if not p:
+        raise missing()
+    return p
+
+
+def state_key(name: str, browser: str, state: str):
+    return "ia:v1:oidc:" + digest(name + "." + browser + "." + state)
+
+
+class Pending(Strict):
+    name: str
+    issuer: str
+    client: str
+    sub: str
+    sid: str
+    action: str
+    full_name: str | None = None
+    email: str | None = None
+    email_verified: bool = False
+
+    accepted_version: str | None = None
+    session_proof: str | None = None
+
+
+def validate(rt: Runtime, value: str | bytes | None):
+    if not value:
+        raise denied()
+    tx = Pending.model_validate_json(value)
+    p = provider(rt, tx.name)
+    if tx.client != p.client_id or tx.issuer != p.issuer:
+        raise denied()
+    return tx, p
+
+
+async def finish(rt: Runtime, binding: str):
+    key = state_key("finish", binding, "")
+    tx, p = validate(rt, await rt.redis.getdel(key))
+    return tx, p
+
+
+async def authorize(rt: Runtime, p: oidc.Provider, body: Start, sid: str, proof: str | None):
+    name = p.name
+    verifier = secrets.token_urlsafe(48)
+    state, nonce, browser = [secrets.token_urlsafe(32) for _ in range(3)]
+    try:
+        url = (
+            rt.github.authorization(state, verifier)
+            if name == "github" and rt.github
+            else await oidc.authorization(
+                p,
+                state,
+                verifier,
+                nonce,
+                body.action in PURPOSE or body.action == "cancel_deletion",
+            )
+        )
+    except AuthlibBaseError, HTTPError, JoseError, TypeError, KeyError, ValueError, OSError:
+        # Provider exceptions may include client credentials or query parameters.
+        raise Fault(503, "provider", "Provedor temporariamente indisponível.") from None
+    tx = {
+        "action": body.action,
+        "session_proof": proof,
+        "accepted_version": VERSION
+        if (
+            body.action in ("login", "register")
+            and rt.cfg.signup_mode == "public"
+            and body.accepted_version == VERSION
+        )
+        else None,
+        "sid": sid,
+        "nonce": nonce,
+        "verifier": verifier,
+        "issuer": p.issuer,
+        "client": p.client_id,
+    }
+    await rt.redis.set(state_key(name, browser, state), json.dumps(tx), ex=300)
+    return url, browser
+
+
+async def resolve_callback(
+    rt: Runtime, name: str, browser: str, state: str, code: str, iss: str | None
+):
+    p = provider(rt, name)
+    if not browser or not state:
+        return None
+    value = await rt.redis.getdel(state_key(name, browser, state))
+    if not value or not code or (iss and iss != p.issuer):
+        return None
+    tx = json.loads(value)
+    if tx["issuer"] != p.issuer or tx["client"] != p.client_id:
+        return None
+    try:
+        profile = (
+            await rt.github.resolve(code, tx["verifier"])
+            if name == "github" and rt.github
+            else await oidc.resolve(p, code, tx["verifier"], tx["nonce"])
+        )
+    except AuthlibBaseError, HTTPError, JoseError, TypeError, KeyError, ValueError, OSError:
+        return None
+    pending = secrets.token_urlsafe(32)
+    pending_tx = Pending(
+        action=tx["action"],
+        session_proof=tx.get("session_proof"),
+        accepted_version=tx.get("accepted_version"),
+        name=name,
+        sid=tx["sid"],
+        sub=profile.subject,
+        issuer=p.issuer,
+        client=p.client_id,
+        full_name=profile.name,
+        email=profile.email,
+        email_verified=profile.email_verified,
+    )
+    await rt.redis.set(
+        state_key("finish", pending, ""),
+        pending_tx.model_dump_json(),
+        ex=90,
+    )
+    return tx["action"], pending

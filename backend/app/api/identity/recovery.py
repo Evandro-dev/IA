@@ -1,12 +1,13 @@
 from fastapi import APIRouter, Request
 
-from app.api.registration import GRANT, enabled
+from app.core.auth import GRANT
 from app.core.dependencies import RT, User
 from app.core.rate_limit import throttle
 from app.schemas.identity.recovery import RecoveryProof
 from app.schemas.identity.registration import Destination
 from app.services.identity.recovery import change_contact, request_contact
 from app.services.identity.recovery import details as contact_details
+from app.services.identity.registration import enabled
 
 router = APIRouter(prefix="/me/recovery", tags=["account"])
 
