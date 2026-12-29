@@ -84,6 +84,10 @@ uv run --locked uvicorn app.entrypoints.main:app --loop asyncio:SelectorEventLoo
 
 Use `uv run --locked python -m app.entrypoints.worker` em outro terminal. O loop seletor é necessário no Windows com Psycopg assíncrono. Em Linux o Uvicorn pode usar o loop padrão.
 
+## Estrutura interna
+
+Consulte o [mapa da arquitetura do backend](ARCHITECTURE.md) para localizar os casos de uso, dependências, schemas, repositórios e testes de contrato.
+
 ## Comandos de qualidade
 
 ```powershell
@@ -92,7 +96,8 @@ uv run --locked python -m compileall -q app
 uv run --locked ruff check
 uv run --locked ruff format --check
 uv run --locked ty check app tests
-uv run --locked python -m unittest discover -s tests
+uv run --locked pytest -q tests/test_architecture_integrity.py tests/test_contracts.py
+uv run --locked pytest -q tests
 uv run --locked pip-audit --local
 uv run --locked alembic check
 ```
@@ -113,7 +118,7 @@ $env:WORK_MODE="test"
 $env:OPENAI_ENABLED="false"
 $env:IA_INTEGRATION="1"
 uv run --locked alembic upgrade head
-uv run --locked python -m unittest discover -s tests
+uv run --locked pytest -q tests
 uv run --locked python -m tests.browser
 ```
 
