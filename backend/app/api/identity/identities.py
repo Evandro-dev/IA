@@ -7,6 +7,7 @@ from app.core.auth import BIND, COOKIE, clear_binding, cookie, source
 from app.core.dependencies import RT, User, get_current_user
 from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
+from app.core.security import digest
 from app.domain.exceptions import missing
 from app.schemas.identity.auth import Identity
 from app.schemas.identity.identities import Completion, Start
@@ -19,7 +20,6 @@ from app.services.identity.oauth import (
     resolve_callback,
     sign_in,
 )
-from app.services.identity.sessions import digest
 from app.services.identity.social import denied
 
 router = APIRouter(tags=["identity"])

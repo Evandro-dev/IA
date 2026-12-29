@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.principal import Principal
 from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
+from app.core.security import digest
 from app.db.models import Account
 from app.db.repositories import accounts, sessions
 from app.db.repositories.audit import record
@@ -10,7 +11,7 @@ from app.domain.exceptions import Fault
 from app.domain.identity import address
 from app.schemas.identity.auth import Login
 from app.services.identity.credentials import matches, upgraded_hash
-from app.services.identity.sessions import digest, issue, unauthorized
+from app.services.identity.sessions import issue, unauthorized
 
 
 def login_key(payload: Login):

@@ -1,4 +1,3 @@
-import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -7,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.db.repositories.sessions as store
 from app.core.config import Settings
+from app.core.security import digest
 from app.db.models import Account, Session
 from app.db.repositories import accounts
 from app.db.repositories.audit import record
@@ -14,10 +14,6 @@ from app.db.repositories.sessions import add_session, lock_active, remove_sessio
 from app.domain.exceptions import Fault
 from app.schemas.identity.auth import Identity
 from app.services.mail.service import MailService
-
-
-def digest(value: str):
-    return hashlib.sha256(value.encode()).hexdigest()
 
 
 def unauthorized():

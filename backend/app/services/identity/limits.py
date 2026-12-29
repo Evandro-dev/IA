@@ -4,9 +4,8 @@ from typing import Literal
 
 from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
+from app.core.security import digest
 from app.domain.exceptions import Fault
-
-from .sessions import digest
 
 # Minimum elapsed time for a neutral response. Sleep only after releasing DB locks.
 MINIMUM_SECONDS = {"signup": 0.45, "recovery": 0.2, "resend": 0.2}

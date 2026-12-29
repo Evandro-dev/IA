@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 import app.db.repositories.registration as store
 from app.core.runtime import Runtime
+from app.core.security import digest
 from app.db.models import ExternalIdentity, PendingSignup
 from app.db.repositories import accounts
 from app.db.repositories.identities import add_external_identity
@@ -23,7 +24,6 @@ from .credentials import encode, validate
 from .limits import allowed
 from .names import generated
 from .registration import VERSION, create_account
-from .sessions import digest
 
 
 def check_documents(data: Application):

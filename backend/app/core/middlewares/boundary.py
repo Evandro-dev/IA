@@ -9,7 +9,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import Settings
 from app.core.exceptions import problem
-from app.core.security import apply_headers
+from app.core.middlewares.headers import apply_headers
 
 log = logging.getLogger("uvicorn.error")
 

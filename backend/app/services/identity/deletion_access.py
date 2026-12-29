@@ -1,12 +1,13 @@
 from app.core.principal import Principal
 from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
+from app.core.security import digest
 from app.db.repositories import accounts
 from app.schemas.identity.auth import Login
 from app.services.identity.credentials import verify_secret
 from app.services.identity.deletion import cancel_locked, last_admin
 from app.services.identity.login import login_key
-from app.services.identity.sessions import digest, unauthorized
+from app.services.identity.sessions import unauthorized
 
 
 async def consequences(rt: Runtime, user: Principal):

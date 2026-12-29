@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.principal import Principal
 from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
+from app.core.security import digest
 from app.db.models import Challenge, Email
 from app.db.repositories import accounts, challenges, sessions
 from app.db.repositories.accounts import add_email
@@ -17,7 +18,7 @@ from app.domain.identity import address
 from app.schemas.identity.email import Change, Confirm
 from app.services.identity.challenges import grant, invalid
 from app.services.identity.limits import allowed
-from app.services.identity.sessions import digest, locked, require_recent
+from app.services.identity.sessions import locked, require_recent
 from app.services.mail.service import MailService
 
 

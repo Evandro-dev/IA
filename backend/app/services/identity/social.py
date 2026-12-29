@@ -3,10 +3,11 @@ from uuid import UUID
 import app.db.repositories.identities as store
 from app.core.principal import Principal
 from app.core.runtime import Runtime
+from app.core.security import digest
 from app.db.repositories.sessions import by_token
 from app.domain.exceptions import Fault
 from app.services.identity.deletion import cancel_locked
-from app.services.identity.sessions import digest, locked, require_recent
+from app.services.identity.sessions import locked, require_recent
 
 
 def denied():

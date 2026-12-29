@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 import app.db.repositories.challenges as store
 from app.core.runtime import Runtime
+from app.core.security import digest
 from app.db.models import Acceptance, Account, Challenge, Email, Profile
 from app.db.repositories import accounts, sessions
 from app.db.repositories.accounts import add_account, add_email, add_profile
@@ -14,7 +15,6 @@ from app.services.mail.service import MailService
 
 from .challenges import grant, invalid, notify
 from .credentials import encode
-from .sessions import digest
 
 DOCUMENTS = {
     "terms": "Termos do teste local. Utilize apenas dados de teste e não compartilhe credenciais. Este ambiente é experimental e usa respostas simuladas.",

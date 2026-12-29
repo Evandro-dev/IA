@@ -6,13 +6,13 @@ from httpx2 import HTTPError
 from joserfc.errors import JoseError
 
 from app.core.runtime import Runtime
+from app.core.security import digest
 from app.domain.exceptions import Fault, missing
 from app.infra import oidc
 from app.schemas.identity.base import Strict
 from app.schemas.identity.identities import Start
 from app.services.identity import federation
 from app.services.identity.registration import VERSION
-from app.services.identity.sessions import digest
 from app.services.identity.social import denied
 
 PURPOSE = {

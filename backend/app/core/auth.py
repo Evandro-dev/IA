@@ -4,8 +4,8 @@ from fastapi import Request, Response
 from fastapi.security import APIKeyCookie
 
 from app.core.runtime import Runtime
+from app.core.security import digest
 from app.schemas.identity.auth import Identity
-from app.services.identity.sessions import digest
 
 COOKIE = "ia_session"
 

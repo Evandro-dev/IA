@@ -121,7 +121,17 @@ class ArchitectureIntegrityTests(unittest.TestCase):
                 )
 
     def test_layer_boundaries(self):
-        transport = ("fastapi", "starlette", "app.api", "app.entrypoints", "app.core.dependencies")
+        transport = (
+            "fastapi",
+            "starlette",
+            "app.api",
+            "app.entrypoints",
+            "app.core.auth",
+            "app.core.cors",
+            "app.core.dependencies",
+            "app.core.exceptions",
+            "app.core.middlewares",
+        )
         forbidden = {
             "services": transport,
             "entrypoints": ("app.db.models", "app.db.repositories"),
@@ -145,13 +155,22 @@ class ArchitectureIntegrityTests(unittest.TestCase):
             ),
             "infra": (*transport, "app.services", "app.db", "sqlalchemy"),
             "ai": (*transport, "app.services", "app.db", "sqlalchemy"),
+            "policies": (*transport, "app.services", "app.db", "app.infra", "sqlalchemy"),
             "domain": (*transport, "app.policies", "app.ai"),
         }
         failures = []
         for path in iter_python_files():
-            layer = path.relative_to(APP_ROOT).parts[0]
+            relative = path.relative_to(APP_ROOT)
+            layer = relative.parts[0]
+            blocked = forbidden.get(layer, ())
+            if layer == "core":
+                blocked = ("app.api", "app.entrypoints")
+                if relative.as_posix() != "core/dependencies.py":
+                    blocked += ("app.services",)
+                if relative.as_posix() == "core/security.py":
+                    blocked += transport
             for name in imported_modules(path):
-                for prefix in forbidden.get(layer, ()):
+                for prefix in blocked:
                     if name == prefix or name.startswith(prefix + "."):
                         failures.append((path.relative_to(APP_ROOT), name))
         self.assertEqual(failures, [])

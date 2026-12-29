@@ -3,10 +3,10 @@ from datetime import UTC, datetime, timedelta
 from app.core.principal import Principal
 from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
-from app.core.security import check_csrf
+from app.core.security import check_csrf, digest
 from app.db.repositories import sessions as store
 from app.db.repositories.audit import record
-from app.services.identity.sessions import changed_client, digest, identity, unauthorized
+from app.services.identity.sessions import changed_client, identity, unauthorized
 
 
 async def authenticate(

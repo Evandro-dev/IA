@@ -6,10 +6,10 @@ from uuid import uuid4
 
 from sqlalchemy import select, update
 
+from app.core.security import digest
 from app.db.models import Account, Email, Outbox, PendingSignup
 from app.services.identity.limits import MINIMUM_SECONDS
 from app.services.identity.registration import VERSION
-from app.services.identity.sessions import digest
 from app.services.mail.delivery import send_next
 from tests.test_platform import PlatformFixture
 

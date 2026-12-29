@@ -7,14 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import app.db.repositories.challenges as store
 from app.core.config import Settings
 from app.core.runtime import Runtime
+from app.core.security import digest
 from app.db.models import Account, Challenge, Outbox
 from app.db.repositories import accounts
 from app.db.repositories.challenges import add_challenge
 from app.domain.exceptions import Fault
 from app.domain.mail import ALIASES, LINKS, NOTICES
 from app.services.mail.service import MailService
-
-from .sessions import digest
 
 
 def invalid():
