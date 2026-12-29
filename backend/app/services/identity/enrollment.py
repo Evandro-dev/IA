@@ -1,3 +1,5 @@
+"""A pending application never grants login or replaces a previous verified account."""
+
 import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -20,8 +22,6 @@ from .limits import allowed
 from .names import generated
 from .registration import VERSION, create_account
 from .sessions import digest
-
-"""A pending application never grants login or replaces a previous verified account."""
 
 
 def check_documents(data: Application):

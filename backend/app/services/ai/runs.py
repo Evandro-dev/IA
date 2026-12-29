@@ -2,15 +2,13 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
-
+import app.db.repositories.runs as store
 from app.ai.catalog import MODES
 from app.ai.gateway import check_tools
 from app.ai.metadata import build_metadata_payload
 from app.core.principal import Principal
 from app.core.runtime import Runtime
-from app.db.models import Audit, Conversation, Message, Project, Resource, Run, Task
+from app.db.models import Conversation, Message, Project, Resource, Run, Task
 from app.db.repositories.audit import notice
 from app.db.repositories.ownership import idle, owned
 from app.domain.exceptions import Fault, missing
@@ -47,17 +45,9 @@ async def begin(rt: Runtime, user: Principal, id: UUID | None, body: Turn):
             await idle(db, id)
         else:
             raise missing()
-        if await db.scalar(
-            select(Audit.id).where(
-                Audit.owner == user.id,
-                Audit.target == body.request_id,
-                Audit.event == "request.deleted",
-            )
-        ):
+        if await store.deleted_request(db, user.id, body.request_id):
             raise missing()
-        if await db.scalar(
-            select(Run.id).where(Run.owner == user.id, Run.request_id == body.request_id)
-        ):
+        if await store.existing_request(db, user.id, body.request_id):
             raise Fault(409, "duplicate", "Solicitação já registrada.")
         files = []
         for key in sorted(body.attachments):
@@ -157,11 +147,7 @@ async def finish(
         current.status = status
         current.finished_at = datetime.now(UTC)
         notice(db, current, "run." + status)
-        chat = await db.scalar(
-            select(Conversation)
-            .where(Conversation.id == run.conversation_id, Conversation.owner == run.owner)
-            .with_for_update()
-        )
+        chat = await store.lock_conversation(db, run)
         if not chat:
             return details
         if chat.removed_at:
@@ -195,17 +181,9 @@ async def finish(
         }
 
         async def track(kind: str, remote: str, name: str, parent: str | None = None):
-            statement = insert(Resource).values(
-                owner=run.owner,
-                conversation_id=chat.id,
-                kind=kind,
-                remote=remote,
-                name=name[:180],
-                parent=parent,
-                mime="application/octet-stream",
-                size=0,
+            resource = await store.track_resource(
+                db, run.owner, chat.id, kind, remote, name, parent
             )
-            resource = await db.scalar(statement.on_conflict_do_nothing().returning(Resource.id))
             if resource and kind in {"artifact", "image"} and rt.cfg.objects_dir:
                 db.add(
                     Task(
@@ -216,14 +194,7 @@ async def finish(
                     )
                 )
             if not resource:
-                resource = await db.scalar(
-                    select(Resource.id).where(
-                        Resource.owner == run.owner,
-                        Resource.conversation_id == chat.id,
-                        Resource.kind == kind,
-                        Resource.remote == remote,
-                    )
-                )
+                resource = await store.tracked_resource(db, run.owner, chat.id, kind, remote)
             if resource and kind != "container":
                 details["files"].append({"id": str(resource), "name": name})
 

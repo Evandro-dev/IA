@@ -1,3 +1,5 @@
+"""Resume one bounded deletion step at a time, independent of user sessions."""
+
 import asyncio
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -17,8 +19,6 @@ from app.domain.exceptions import Fault
 from app.services.storage.objects import LOCAL, unlink_last
 
 from .deletion import last_admin
-
-"""Resume one bounded deletion step at a time, independent of user sessions."""
 
 
 def mark(root: Path | None, owner: UUID):

@@ -1,3 +1,5 @@
+"""Verified destinations for password resets. Never resolve a login by recovery email."""
+
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -12,8 +14,6 @@ from app.services.mail.service import MailService
 from .challenges import grant, invalid
 from .limits import allowed
 from .sessions import locked, require_recent
-
-"""Verified destinations for password resets. Never resolve a login by recovery email."""
 
 
 async def request_reset(rt: Runtime, email: str, alternate: bool):

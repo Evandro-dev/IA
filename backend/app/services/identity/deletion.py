@@ -1,3 +1,5 @@
+"""Account suspension is reversible until the deadline. Purging is worker-only."""
+
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -8,8 +10,6 @@ from app.domain.exceptions import Fault
 
 from .challenges import notify
 from .sessions import locked, require_recent, unauthorized
-
-"""Account suspension is reversible until the deadline. Purging is worker-only."""
 
 
 async def last_admin(db, account: Account):

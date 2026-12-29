@@ -6,14 +6,12 @@ from typing import Any
 from uuid import UUID
 
 from openai import APIStatusError, OpenAIError
-from sqlalchemy import select
 
+import app.db.repositories.streaming as store
 from app.ai.gateway import events, upstream
 from app.ai.mock import simulated_events
 from app.core.principal import Principal
 from app.core.runtime import Runtime
-from app.db.models import Account, Conversation, Session
-from app.db.repositories.sessions import active
 from app.domain.exceptions import Fault
 from app.schemas.ai.responses import Turn
 from app.services.ai.runs import begin, clear_reference, finish, record_response, reserve_call
@@ -27,19 +25,9 @@ def encode(name: str, data: dict[str, Any]) -> bytes:
 
 async def available(rt: Runtime, id: UUID, user: Principal):
     async with rt.db() as db:
-        if not await db.scalar(
-            select(Session.id)
-            .join(Account, Session.owner == Account.id)
-            .where(Session.id == user.session, Session.owner == user.id, *active(rt.cfg))
-        ):
+        if not await store.active_session(db, user.session, user.id, rt.cfg):
             raise unauthorized()
-        if not await db.scalar(
-            select(Conversation.id).where(
-                Conversation.id == id,
-                Conversation.owner == user.id,
-                Conversation.removed_at.is_(None),
-            )
-        ):
+        if not await store.visible_conversation(db, id, user.id):
             raise Fault(404, "removed", "Conversa excluída.")
 
 

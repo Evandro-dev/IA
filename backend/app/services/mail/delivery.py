@@ -1,72 +1,28 @@
 import time
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select, update
-
+import app.db.repositories.mail as store
 from app.core.runtime import Runtime
-from app.db.models import Attempt, Challenge, Outbox, PendingSignup
+from app.db.models import Attempt
 from app.domain.exceptions import Fault
 from app.domain.mail import VERSION
 from app.infra.mail.simulation import Simulation
 from app.services.identity.challenges import issue
 from app.services.mail.dispatch import circuit, dispatch
 
-WAITING = ("queued", "retry_scheduled")
-STALE = timedelta(minutes=3)
-
 
 async def sweep_mail(rt: Runtime):
     now = datetime.now(UTC)
     cutoff = now - timedelta(hours=24)
     async with rt.db.begin() as db:
-        await db.execute(
-            update(Outbox)
-            .where(Outbox.state == "claimed", Outbox.claimed_at < now - STALE)
-            .values(state="queued", claimed_at=None)
-        )
-        stale = await db.scalars(
-            update(Outbox)
-            .where(Outbox.state == "sending", Outbox.claimed_at < now - STALE)
-            .values(state="uncertain", failure="worker_timeout")
-            .returning(Outbox.id)
-        )
-        await db.execute(
-            update(Attempt)
-            .where(Attempt.outbox_id.in_(list(stale)), Attempt.state == "sending")
-            .values(state="uncertain", error="worker_timeout")
-        )
-        await db.execute(
-            update(Outbox)
-            .where(Outbox.state.in_(WAITING), Outbox.expires_at <= now)
-            .values(state="expired")
-        )
-        await db.execute(delete(PendingSignup).where(PendingSignup.expires_at <= now))
-        await db.execute(
-            delete(Outbox).where(
-                Outbox.expires_at < cutoff,
-                Outbox.state.in_(
-                    ["accepted", "delivered", "expired", "cancelled", "failed_permanent"]
-                ),
-            )
-        )
-        await db.execute(delete(Challenge).where(Challenge.expires_at < cutoff))
+        await store.sweep(db, now, cutoff)
 
 
 async def reserve(rt: Runtime, provider: str):
     if await rt.redis.exists(circuit(provider)):
         return None
     async with rt.db.begin() as db:
-        job = await db.scalar(
-            select(Outbox)
-            .where(
-                Outbox.state.in_(WAITING),
-                Outbox.available_at <= func.clock_timestamp(),
-                (Outbox.provider.is_(None)) | (Outbox.provider == provider),
-            )
-            .order_by(Outbox.available_at, Outbox.created_at, Outbox.id)
-            .limit(1)
-            .with_for_update(skip_locked=True)
-        )
+        job = await store.lock_next(db, provider)
         if not job:
             return None
         job.provider = provider
@@ -86,11 +42,7 @@ async def send_next(rt: Runtime, simulation: Simulation | None = None):
         return False
     key, stamp = claim
     async with rt.db.begin() as db:
-        job = await db.scalar(
-            select(Outbox)
-            .where(Outbox.id == key, Outbox.state == "claimed", Outbox.claimed_at == stamp)
-            .with_for_update()
-        )
+        job = await store.lock_claim(db, key, stamp)
         if not job:
             return True
         if job.expires_at <= datetime.now(UTC):
@@ -125,23 +77,11 @@ async def send_next(rt: Runtime, simulation: Simulation | None = None):
             # An HTTP retry would require the exact same body, including the ephemeral secret.
             state = "uncertain"
     async with rt.db.begin() as db:
-        updated = await db.scalar(
-            update(Outbox)
-            .where(Outbox.id == key, Outbox.state == "sending", Outbox.claimed_at == stamp)
-            .values(
-                state=state,
-                failure=result.error,
-                external_id=result.external_id,
-                available_at=due if state == "retry_scheduled" else job.available_at,
-            )
-            .returning(Outbox.id)
+        updated = await store.finish(
+            db, key, stamp, state, result.error, result.external_id, due, job.available_at
         )
         if updated:
-            await db.execute(
-                update(Attempt)
-                .where(Attempt.id == attempt.id)
-                .values(state=state, error=result.error, latency_ms=latency)
-            )
+            await store.finish_attempt(db, attempt.id, state, result.error, latency)
     if result.error == "credentials":
         await rt.redis.set(circuit(provider), "credentials", ex=300)
     return True

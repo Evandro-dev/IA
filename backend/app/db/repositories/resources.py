@@ -36,3 +36,9 @@ async def kept_copy(db: AsyncSession, owner: UUID, digest: str, project_id: UUID
             visible_resources(),
         )
     )
+
+
+async def lock_transfer(db: AsyncSession, file_id: UUID, owner: UUID):
+    return await db.scalar(
+        select(Resource).where(Resource.id == file_id, Resource.owner == owner).with_for_update()
+    )

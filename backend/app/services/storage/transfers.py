@@ -5,8 +5,8 @@ from contextlib import aclosing
 from datetime import UTC, datetime, timedelta
 
 from anyio import AsyncFile
-from sqlalchemy import select
 
+import app.db.repositories.resources as store
 from app.ai.files import TTL, download, inspect_text, upload
 from app.core.runtime import Runtime
 from app.db.models import Resource
@@ -39,11 +39,7 @@ async def prepare(rt: Runtime, files: list[Resource]):
         finally:
             await asyncio.to_thread(handle.close)
         async with rt.db.begin() as db:
-            saved = await db.scalar(
-                select(Resource)
-                .where(Resource.id == row.id, Resource.owner == row.owner)
-                .with_for_update()
-            )
+            saved = await store.lock_transfer(db, row.id, row.owner)
             if not saved:
                 raise missing()
             saved.mime = row.mime = mime

@@ -6,11 +6,9 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, ValidationError
-from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
 
+import app.db.repositories.mail_events as store
 from app.core.runtime import Runtime
-from app.db.models import Attempt, MailEvent, Outbox
 from app.schemas.identity.base import Strict
 from app.services.mail.dispatch import circuit
 
@@ -36,7 +34,7 @@ async def receive_simulated(rt: Runtime, raw: bytes, stamp: int, signature: byte
     except ValidationError:
         return False
     async with rt.db.begin() as db:
-        job = await db.get(Outbox, event.intent, with_for_update=True)
+        job = await store.lock_message(db, event.intent)
         if (
             not job
             or job.provider != event.provider
@@ -47,24 +45,9 @@ async def receive_simulated(rt: Runtime, raw: bytes, stamp: int, signature: byte
         if job.external_id != event.message_id:
             if job.state != "uncertain" or job.external_id is not None:
                 return False
-            if await db.scalar(
-                select(Outbox.id).where(
-                    Outbox.external_id == event.message_id, Outbox.provider == event.provider
-                )
-            ):
+            if await store.existing(db, event.message_id, event.provider):
                 return False
-        statement = (
-            insert(MailEvent)
-            .values(
-                outbox_id=job.id,
-                provider=event.provider,
-                event_id=event.event_id,
-                state=event.state,
-            )
-            .on_conflict_do_nothing(index_elements=["provider", "event_id"])
-            .returning(MailEvent.id)
-        )
-        if not await db.scalar(statement):
+        if not await store.insert_event(db, job.id, event.provider, event.event_id, event.state):
             return False
         job.external_id = event.message_id
         if job.state in ("accepted", "uncertain", "deferred") or event.state == "complaint":
@@ -74,13 +57,7 @@ async def receive_simulated(rt: Runtime, raw: bytes, stamp: int, signature: byte
 
 async def metrics(rt: Runtime):
     async with rt.db() as db:
-        states = await db.execute(select(Outbox.state, func.count()).group_by(Outbox.state))
-        oldest = await db.scalar(
-            select(func.min(Outbox.created_at)).where(
-                Outbox.state.in_(["queued", "claimed", "retry_scheduled", "sending"])
-            )
-        )
-        latency = await db.scalar(select(func.avg(Attempt.latency_ms)))
+        states, oldest, latency = await store.metrics(db)
     counts = {state: n for state, n in states}
     circuits = [p for p in ("resend", "brevo", "smtp", "test") if await rt.redis.exists(circuit(p))]
     return {

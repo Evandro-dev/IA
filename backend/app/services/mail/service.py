@@ -1,10 +1,10 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Account, Outbox
+from app.db.models import Account
+from app.db.repositories import mail
 from app.domain.mail import ALIASES, LINKS, NOTICES, VERSION
 
 
@@ -26,24 +26,15 @@ class MailService:
         if template not in LINKS and template not in NOTICES:
             raise ValueError("Modelo desconhecido.")
         key = intent or uuid4()
-        stmt = (
-            insert(Outbox)
-            .values(
-                id=key,
-                address=destination,
-                purpose=purpose,
-                template_version=VERSION,
-                state="cancelled" if purpose == "reset" and not account else "queued",
-                parent_id=parent,
-                account_id=account.id if account else None,
-                security_version=account.security_version if account else None,
-                expires_at=expires_at or datetime.now(UTC) + timedelta(minutes=15),
+        state = "cancelled" if purpose == "reset" and not account else "queued"
+        deadline = expires_at or datetime.now(UTC) + timedelta(minutes=15)
+        if (
+            await mail.insert_intent(
+                db, key, destination, purpose, VERSION, state, parent, account, deadline
             )
-            .on_conflict_do_nothing(index_elements=[Outbox.id])
-            .returning(Outbox.id)
-        )
-        if await db.scalar(stmt) is None:
-            prior = await db.get(Outbox, key)
+            is None
+        ):
+            prior = await mail.by_id(db, key)
             if not prior or (prior.purpose, prior.address, prior.parent_id, prior.account_id) != (
                 purpose,
                 destination,

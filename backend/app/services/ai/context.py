@@ -3,12 +3,12 @@
 from datetime import UTC, datetime
 from typing import Literal
 
-from sqlalchemy import or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import app.db.repositories.context as store
 from app.ai.catalog import MODES
 from app.core.config import Settings
-from app.db.models import Conversation, Message, Project, Resource, Run, Summary
+from app.db.models import Conversation, Message, Resource, Summary
 from app.domain.context import Context
 from app.schemas.ai.responses import Turn
 from app.services.workspace.memory import retrieve
@@ -29,42 +29,18 @@ def historical_text(message: Message, provider: str) -> str:
     return message.text
 
 
-def history(chat: Conversation, provider: str):
-    return (
-        select(Message)
-        .outerjoin(Run, Message.run_id == Run.id)
-        .where(
-            Message.conversation_id == chat.id,
-            or_(
-                (Run.status == "done") & (Run.provider == provider),
-                (Message.run_id.is_(None)) & (provider == "openai"),
-            ),
-        )
-    )
-
-
 async def compact(db: AsyncSession, chat: Conversation, boundary: Message, provider: str):
-    summary = await db.scalar(select(Summary).where(Summary.conversation_id == chat.id))
+    summary = await store.summary(db, chat.id)
     version = VERSION if provider == "openai" else -VERSION
     if summary and (
         summary.version != version
         or not summary.text
-        or not await db.scalar(
-            select(Message.id).where(
-                Message.id == summary.last_id,
-                Message.conversation_id == chat.id,
-                Message.created_at == summary.last_at,
-            )
-        )
+        or not await store.has_boundary(db, summary, chat.id)
     ):
         await db.delete(summary)
         await db.flush()
         summary = None
-    key = tuple_(Message.created_at, Message.id)
-    base = history(chat, provider).where(key < tuple_(boundary.created_at, boundary.id))
-    if summary:
-        base = base.where(key > tuple_(summary.last_at, summary.last_id))
-    older = list(await db.scalars(base.order_by(Message.created_at, Message.id).limit(64)))
+    older = await store.older_messages(db, chat, provider, boundary, summary)
     if older:
         if not summary:
             summary = Summary(
@@ -110,21 +86,9 @@ async def build(
         ),
     )
     provider = "mock" if cfg.simulated else "openai"
-    recent = list(
-        await db.scalars(
-            history(chat, provider)
-            .order_by(Message.created_at.desc(), Message.id.desc())
-            .limit(RECENT)
-        )
-    )
+    recent = list(await store.recent(db, chat, provider, RECENT))
     summary = await compact(db, chat, recent[-1], provider) if len(recent) == RECENT else ""
-    project = (
-        await db.scalar(
-            select(Project.title).where(Project.owner == chat.owner, Project.id == chat.project_id)
-        )
-        if chat.project_id
-        else None
-    )
+    project = await store.project_title(db, chat) if chat.project_id else None
     notes = await retrieve(db, chat, body.text)
     if project:
         notes.insert(0, f"Projeto: {project}")
