@@ -10,6 +10,7 @@ from app.domain.exceptions import Fault, missing
 from app.infra import oidc
 from app.schemas.identity.base import Strict
 from app.schemas.identity.identities import Start
+from app.services.identity import federation
 from app.services.identity.registration import VERSION
 from app.services.identity.sessions import digest
 from app.services.identity.social import denied
@@ -147,3 +148,18 @@ async def resolve_callback(
         ex=90,
     )
     return tx["action"], pending
+
+
+async def sign_in(rt: Runtime, p: oidc.Provider, tx: Pending, agent: str):
+    result = await federation.login(rt, p, tx.sub, agent)
+    if result is None:
+        if rt.cfg.signup_mode != "public" or tx.accepted_version != VERSION:
+            raise Fault(
+                403,
+                "signup",
+                "Cadastro indisponível ou termos atualizados. Volte e tente novamente.",
+            )
+        result = await federation.register(
+            rt, p, tx.sub, tx.full_name, tx.email, tx.email_verified, agent
+        )
+    return result

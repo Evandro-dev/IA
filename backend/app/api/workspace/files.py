@@ -5,7 +5,6 @@ from fastapi import APIRouter, Request
 from starlette.datastructures import UploadFile
 
 import app.services.storage.files as use_cases
-from app.ai.files import download
 from app.api.streaming import ManagedStream
 from app.core.dependencies import RT, User
 from app.core.rate_limit import throttle
@@ -13,7 +12,6 @@ from app.domain.exceptions import Fault
 from app.domain.storage import Category
 from app.schemas.workspace.files import FileView
 from app.schemas.workspace.retention import Keep
-from app.services.storage import objects as storage
 
 router = APIRouter(prefix="/files", tags=["files"])
 
@@ -58,8 +56,7 @@ async def metadata(rt: RT, user: User, id: UUID) -> FileView:
 
 @router.get("/{id}/content")
 async def content(rt: RT, user: User, id: UUID):
-    file = await use_cases.find_file(rt, user, id)
-    chunks = storage.local_chunks(rt.cfg, file) if file.digest else download(rt.ai, file)
+    filename, chunks = await use_cases.open_content(rt, user, id)
     first = await anext(chunks, b"")
 
     async def body():
@@ -73,9 +70,7 @@ async def content(rt: RT, user: User, id: UUID):
     return ManagedStream(
         body(),
         media_type="application/octet-stream",
-        headers={
-            "Content-Disposition": "attachment; filename*=UTF-8''" + quote(file.name, safe="")
-        },
+        headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename, safe="")},
     )
 
 

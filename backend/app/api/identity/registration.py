@@ -5,14 +5,14 @@ from fastapi import APIRouter, Request, Response
 from app.core.auth import BROWSER, GRANT, bind_browser, proof, source
 from app.core.dependencies import RT
 from app.core.rate_limit import throttle
-from app.infra.oidc import configured
 from app.schemas.identity.base import NewPassword
 from app.schemas.identity.enrollment import Application, Completion
 from app.schemas.identity.registration import Destination, Proof, RecoveryRequest
 from app.services.identity import enrollment, recovery
 from app.services.identity.challenges import exchange_token
 from app.services.identity.limits import neutral_response
-from app.services.identity.registration import DOCUMENTS, VERSION, enabled, reset
+from app.services.identity.registration import enabled, reset
+from app.services.identity.registration import options as access_options
 
 router = APIRouter(prefix="/auth", tags=["registration"])
 NOTICE = {"message": "Se o endereço for elegível, enviaremos um link. Abra-o neste navegador."}
@@ -20,18 +20,7 @@ NOTICE = {"message": "Se o endereço for elegível, enviaremos um link. Abra-o n
 
 @router.get("/options")
 async def options(rt: RT):
-    active = rt.cfg.mail_backend != "disabled"
-    mode = rt.cfg.signup_mode
-    return {
-        "registration_mode": mode,
-        "recovery_enabled": active,
-        "providers": list(configured(rt.cfg)),
-        "provider_setup": rt.cfg.work_mode == "development"
-        and rt.cfg.public_origin
-        in {"http://127.0.0.1:8000", "http://localhost:8000", "https://localhost:8443"},
-        "documents": DOCUMENTS if mode != "closed" else None,
-        "version": VERSION,
-    }
+    return access_options(rt)
 
 
 @router.post("/challenges/exchange")

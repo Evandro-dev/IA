@@ -3,7 +3,6 @@ from uuid import UUID
 from fastapi import APIRouter
 
 import app.services.ai.usage as use_cases
-from app.ai.catalog import MODES
 from app.api.streaming import ManagedStream
 from app.core.dependencies import RT, User
 from app.core.rate_limit import throttle
@@ -15,17 +14,7 @@ router = APIRouter(tags=["ai"])
 
 @router.get("/capabilities")
 async def capabilities(rt: RT, user: User):
-    cfg = rt.cfg
-    return {
-        "enabled": cfg.openai_enabled or cfg.simulated,
-        "provider": "mock" if cfg.simulated else "openai" if cfg.openai_enabled else "disabled",
-        "models": {mode: model.id for mode, (model, _) in MODES.items()},
-        "web": cfg.openai_web_search,
-        "code": cfg.openai_code_interpreter,
-        "image": cfg.openai_image_generation,
-        "file_search": bool(cfg.openai_vector_store_ids and user.identity.admin),
-        "max_mb": cfg.max_upload_mb,
-    }
+    return use_cases.capabilities(rt, user)
 
 
 @router.post(

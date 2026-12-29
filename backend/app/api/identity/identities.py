@@ -7,7 +7,7 @@ from app.core.auth import BIND, COOKIE, clear_binding, cookie, source
 from app.core.dependencies import RT, User, get_current_user
 from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
-from app.domain.exceptions import Fault, missing
+from app.domain.exceptions import missing
 from app.schemas.identity.auth import Identity
 from app.schemas.identity.identities import Completion, Start
 from app.services.identity import federation, social
@@ -17,8 +17,8 @@ from app.services.identity.oauth import (
     finish,
     provider,
     resolve_callback,
+    sign_in,
 )
-from app.services.identity.registration import VERSION
 from app.services.identity.sessions import digest
 from app.services.identity.social import denied
 
@@ -119,18 +119,7 @@ async def complete(body: Completion, request: Request, response: Response, rt: R
         if body.mode != "access" or tx.sid or await signed_in(request, rt):
             raise denied()
         agent = request.headers.get("user-agent", "")
-        result = await federation.login(rt, p, tx.sub, agent)
-        if result is None:
-            if rt.cfg.signup_mode != "public" or tx.accepted_version != VERSION:
-                raise Fault(
-                    403,
-                    "signup",
-                    "Cadastro indisponível ou termos atualizados. Volte e tente novamente.",
-                )
-            result = await federation.register(
-                rt, p, tx.sub, tx.full_name, tx.email, tx.email_verified, agent
-            )
-        view, token = result
+        view, token = await sign_in(rt, p, tx, agent)
         cookie(rt, response, token, view)
         return view
 

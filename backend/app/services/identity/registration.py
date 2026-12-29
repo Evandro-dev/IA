@@ -8,6 +8,7 @@ from app.db.repositories.accounts import add_account, add_email, add_profile
 from app.db.repositories.audit import record
 from app.db.repositories.registration import add_acceptance
 from app.domain.exceptions import Fault
+from app.infra.oidc import configured
 from app.schemas.identity.base import NewPassword, ProfileInput
 from app.services.mail.service import MailService
 
@@ -92,3 +93,18 @@ async def account_record(
 def enabled(rt: Runtime, registration=False):
     if rt.cfg.mail_backend == "disabled" or (registration and rt.cfg.signup_mode == "closed"):
         raise Fault(403, "closed", "Operação não disponível nesta instalação.")
+
+
+def options(rt: Runtime):
+    active = rt.cfg.mail_backend != "disabled"
+    mode = rt.cfg.signup_mode
+    return {
+        "registration_mode": mode,
+        "recovery_enabled": active,
+        "providers": list(configured(rt.cfg)),
+        "provider_setup": rt.cfg.work_mode == "development"
+        and rt.cfg.public_origin
+        in {"http://127.0.0.1:8000", "http://localhost:8000", "https://localhost:8443"},
+        "documents": DOCUMENTS if mode != "closed" else None,
+        "version": VERSION,
+    }

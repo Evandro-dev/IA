@@ -6,7 +6,7 @@ from uuid import UUID
 from openai import OpenAIError
 
 import app.db.repositories.resources as library
-from app.ai.files import TTL, delete_remote, inspect_text, upload
+from app.ai.files import TTL, delete_remote, download, inspect_text, upload
 from app.core.principal import Principal
 from app.core.runtime import Runtime
 from app.db.models import Project, Resource
@@ -144,3 +144,9 @@ async def report(rt: Runtime, user: Principal, offset: int = 0, category: Catego
     async with rt.db() as db:
         data = await storage_report.report(db, user.id, offset, category)
         return {**data, "limit": rt.cfg.storage_user_mib * storage.MIB}
+
+
+async def open_content(rt: Runtime, user: Principal, id: UUID):
+    file = await find_file(rt, user, id)
+    chunks = storage.local_chunks(rt.cfg, file) if file.digest else download(rt.ai, file)
+    return file.name, chunks
