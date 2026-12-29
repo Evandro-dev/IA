@@ -1,7 +1,7 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -61,4 +61,18 @@ async def list_active(db: AsyncSession, cfg: Settings, owner: UUID, sid: UUID):
 async def revoke(db: AsyncSession, id: UUID, owner: UUID):
     return await db.scalar(
         delete(Session).where(Session.id == id, Session.owner == owner).returning(Session.id)
+    )
+
+
+async def revoke_token(db: AsyncSession, sid: UUID, token_hash: str):
+    return await db.scalar(
+        delete(Session).where(Session.id == sid, Session.digest == token_hash).returning(Session.id)
+    )
+
+
+async def touch(db: AsyncSession, sid: UUID, prior: datetime | None, now: datetime):
+    await db.execute(
+        update(Session)
+        .where(Session.id == sid, Session.last_seen_at == prior)
+        .values(last_seen_at=now)
     )

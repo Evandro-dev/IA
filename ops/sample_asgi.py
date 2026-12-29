@@ -8,7 +8,7 @@ import time
 from uuid import uuid4
 
 import httpx2
-from app.auth import hasher
+from app.services.identity.credentials import hasher
 from app.core.config import settings
 from app.db.models import Account
 from app.main import create_app

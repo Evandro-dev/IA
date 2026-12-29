@@ -3,8 +3,7 @@ from fastapi import APIRouter, Request, Response
 import app.services.identity.email as use_cases
 from app.api.cookies import clear
 from app.api.registration import enabled
-from app.auth import User
-from app.core.dependencies import RT
+from app.core.dependencies import RT, User
 from app.schemas.identity.email import Change, Confirm
 
 router = APIRouter(prefix="/me/email", tags=["account"])

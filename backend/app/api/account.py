@@ -2,8 +2,8 @@ from fastapi import APIRouter, Response
 
 import app.services.identity.account as use_cases
 from app.api.cookies import cookie
-from app.auth import User, throttle
-from app.core.dependencies import RT
+from app.core.dependencies import RT, User
+from app.core.rate_limit import throttle
 from app.schemas.identity.account import ChangePassword, EditProfile, Reauth, UsernameChange
 from app.schemas.identity.auth import Identity
 from app.services.identity.names import rename

@@ -8,11 +8,11 @@ from pathlib import Path
 
 import uvicorn
 
-from app.auth import hasher
 from app.core.config import settings
 from app.core.runtime import resources
 from app.db.models import Account
 from app.main import create_app
+from app.services.identity.credentials import hasher
 from app.worker import claim, process
 
 

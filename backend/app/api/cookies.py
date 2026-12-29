@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from fastapi import Request, Response
 
-from app.auth import COOKIE
+from app.core.auth import COOKIE
 from app.core.runtime import Runtime
 from app.schemas.identity.auth import Identity
 from app.services.identity.sessions import digest

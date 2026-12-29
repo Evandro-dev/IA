@@ -4,8 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Path
 
 import app.services.workspace.notes as use_cases
-from app.auth import User
-from app.core.dependencies import RT
+from app.core.dependencies import RT, User
 from app.schemas.workspace.memory import Note
 
 router = APIRouter(tags=["memory"])

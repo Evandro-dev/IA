@@ -10,8 +10,9 @@ from starlette.responses import RedirectResponse
 
 from app.api.cookies import cookie, source
 from app.api.social_proof import BIND, Pending, clear_binding, finish, provider, state_key
-from app.auth import COOKIE, User, principal, throttle
-from app.core.dependencies import RT
+from app.core.auth import COOKIE
+from app.core.dependencies import RT, User, get_current_user
+from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
 from app.domain.exceptions import Fault, missing
 from app.infra import oidc
@@ -70,7 +71,7 @@ async def begin(name: str, body: Start, rt: RT, request: Request, response: Resp
     sid = ""
     proof = None
     if body.action == "link" or body.action in PURPOSE:
-        u = await principal(request, rt, request.cookies.get(COOKIE))
+        u = await get_current_user(request, rt, request.cookies.get(COOKIE))
         sid, proof = await social.prove_session(rt, u, body.action, name)
     elif await signed_in(request, rt):
         raise denied()
@@ -212,7 +213,7 @@ async def complete(body: Completion, request: Request, response: Response, rt: R
     expected = tx.action if tx.action in ("verify_username", "verify_sessions") else "confirm"
     if not tx.sid or body.mode != expected:
         raise denied()
-    user = await principal(request, rt, request.cookies.get(COOKIE))
+    user = await get_current_user(request, rt, request.cookies.get(COOKIE))
     if str(user.session) != tx.sid or digest(user.identity.csrf) != tx.session_proof:
         raise denied()
     if tx.action in PURPOSE:

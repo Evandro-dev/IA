@@ -4,8 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 
 import app.services.workspace.conversations as use_cases
-from app.auth import User
-from app.core.dependencies import RT
+from app.core.dependencies import RT, User
 from app.schemas.common import Item
 from app.schemas.workspace.conversations import ChatView, EditChat, MessageView, NewConversation
 

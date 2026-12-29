@@ -1,4 +1,8 @@
+import secrets
+
 from starlette.datastructures import MutableHeaders
+
+from app.domain.exceptions import Fault
 
 
 def apply_headers(h: MutableHeaders, rid: str, correlation: str, *, production: bool):
@@ -16,3 +20,8 @@ def apply_headers(h: MutableHeaders, rid: str, correlation: str, *, production: 
 
     if production:
         h["Strict-Transport-Security"] = "max-age=31536000"
+
+
+def check_csrf(expected: str, received: str):
+    if not secrets.compare_digest(expected.encode(), received.encode()):
+        raise Fault(403, "csrf", "Sessão inválida. Atualize a página.")

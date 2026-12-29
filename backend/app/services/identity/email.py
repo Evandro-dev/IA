@@ -4,8 +4,8 @@ from uuid import uuid4
 
 from sqlalchemy.exc import IntegrityError
 
-from app.auth import throttle
 from app.core.principal import Principal
+from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
 from app.db.models import Audit, Challenge, Email
 from app.db.repositories import accounts, sessions

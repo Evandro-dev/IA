@@ -26,10 +26,9 @@ from app.api import (
 )
 from app.api.auth import router as auth
 from app.api.openapi import OrionAPI
-from app.auth import require_admin
 from app.core import exceptions, middlewares
 from app.core.config import Settings, settings
-from app.core.dependencies import RT
+from app.core.dependencies import RT, require_admin
 from app.core.runtime import resources
 from app.db.models import Run, Task
 from app.services.mail_events import metrics as mail_metrics

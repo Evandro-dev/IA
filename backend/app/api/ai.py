@@ -5,8 +5,8 @@ from fastapi import APIRouter
 import app.services.ai.usage as use_cases
 from app.ai.catalog import MODES
 from app.api.streaming import ManagedStream
-from app.auth import User, throttle
-from app.core.dependencies import RT
+from app.core.dependencies import RT, User
+from app.core.rate_limit import throttle
 from app.schemas.ai.responses import FirstTurn, Turn
 from app.services.stream import start_stream
 

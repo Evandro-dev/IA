@@ -2,8 +2,8 @@ from uuid import UUID
 
 import app.db.repositories.containers as store
 from app.ai import containers
-from app.auth import throttle
 from app.core.principal import Principal
+from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
 from app.db.models import Conversation, Resource
 from app.db.repositories.audit import notice

@@ -1,8 +1,7 @@
 from fastapi import APIRouter
 
 import app.services.identity.preferences as use_cases
-from app.auth import User
-from app.core.dependencies import RT
+from app.core.dependencies import RT, User
 from app.schemas.identity.preferences import Preferences
 
 router = APIRouter(tags=["preferences"])

@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Request, Response, Security
 
 from app.api.cookies import clear, cookie, source
-from app.auth import COOKIE, User, principal, session_cookie
-from app.core.dependencies import RT
+from app.core.auth import COOKIE, session_cookie
+from app.core.dependencies import RT, User, get_current_user
 from app.domain.exceptions import Fault
 from app.schemas.identity.auth import Identity, Login
 from app.services.identity import login as access
@@ -33,7 +33,7 @@ async def current(
     optional: bool = False,
 ) -> Identity | None:
     try:
-        return (await principal(request, rt, token)).identity
+        return (await get_current_user(request, rt, token)).identity
     except Fault as exc:
         # Browser bootstrap can see a cookie from a revoked or idle session.
         if optional and exc.status == 401:

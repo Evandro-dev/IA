@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import throttle
 from app.core.principal import Principal
+from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
 from app.db.models import Account, Audit
 from app.db.repositories import accounts, sessions

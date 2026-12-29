@@ -3,8 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter
 
 import app.services.ai.containers as use_cases
-from app.auth import User
-from app.core.dependencies import RT
+from app.core.dependencies import RT, User
 from app.schemas.common import Title
 from app.schemas.workspace.files import FileView
 

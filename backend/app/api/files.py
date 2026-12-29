@@ -7,8 +7,8 @@ from starlette.datastructures import UploadFile
 import app.services.storage.files as use_cases
 from app.ai.files import download
 from app.api.streaming import ManagedStream
-from app.auth import User, throttle
-from app.core.dependencies import RT
+from app.core.dependencies import RT, User
+from app.core.rate_limit import throttle
 from app.db.repositories import storage_report
 from app.domain.exceptions import Fault
 from app.schemas.workspace.files import FileView

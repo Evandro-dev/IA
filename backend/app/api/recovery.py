@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Request
 
 from app.api.registration import GRANT, enabled
-from app.auth import User, throttle
-from app.core.dependencies import RT
+from app.core.dependencies import RT, User
+from app.core.rate_limit import throttle
 from app.schemas.identity.recovery import RecoveryProof
 from app.schemas.identity.registration import Destination
 from app.services.identity.recovery import change_contact, request_contact

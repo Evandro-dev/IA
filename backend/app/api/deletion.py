@@ -2,8 +2,8 @@ from fastapi import APIRouter, Request, Response
 
 import app.services.identity.deletion_access as use_cases
 from app.api.cookies import clear, source
-from app.auth import User, throttle
-from app.core.dependencies import RT
+from app.core.dependencies import RT, User
+from app.core.rate_limit import throttle
 from app.schemas.identity.auth import Login
 from app.schemas.identity.deletion import Confirm
 from app.services.identity.deletion import schedule

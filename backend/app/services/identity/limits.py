@@ -2,7 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from app.auth import throttle
+from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
 from app.domain.exceptions import Fault
 
