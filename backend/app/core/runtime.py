@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 
 from openai import AsyncOpenAI
@@ -42,11 +42,15 @@ class Runtime:
 
 @asynccontextmanager
 async def resources(cfg: Settings):
-    engine, sessions = create_database(cfg)
-    redis = None
-    client = None
-    try:
+    async with AsyncExitStack() as cleanup:
+        engine, sessions = create_database(cfg)
+        if engine is not None:
+            cleanup.push_async_callback(engine.dispose)
         redis = create_cache(cfg)
+        if redis is not None:
+            cleanup.push_async_callback(redis.aclose)
+
+        client = None
         if cfg.openai_enabled and cfg.openai_api_key:
             client = AsyncOpenAI(
                 api_key=cfg.openai_api_key.get_secret_value(),
@@ -56,12 +60,6 @@ async def resources(cfg: Settings):
                 timeout=cfg.openai_timeout_s,
                 max_retries=0,
             )
+            cleanup.push_async_callback(client.close)
         github = configured(cfg).get("github")
         yield Runtime(cfg, sessions, redis, client, GithubOAuth(github) if github else None)
-    finally:
-        if client:
-            await client.close()
-        if redis:
-            await redis.aclose()
-        if engine:
-            await engine.dispose()
