@@ -3,11 +3,12 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.db.models import Account, Audit, Email, Profile, Session
+from app.db.repositories.sessions import lock_active
 from app.domain.exceptions import Fault
 from app.schemas.identity.auth import Identity
 from app.services.mail_service import MailService
@@ -21,26 +22,8 @@ def unauthorized():
     return Fault(401, "unauthorized", "Credenciais inválidas ou sessão expirada.")
 
 
-def active(cfg: Settings):
-    return (
-        Session.expires_at > func.clock_timestamp(),
-        Account.status == "active",
-        Session.security_version == Account.security_version,
-        func.coalesce(Session.last_seen_at, Session.created_at)
-        > func.clock_timestamp() - timedelta(minutes=cfg.session_idle_minutes),
-    )
-
-
-def lookup(cfg: Settings):
-    return select(Account, Session).join(Session, Session.owner == Account.id).where(*active(cfg))
-
-
 async def locked(db: AsyncSession, cfg: Settings, owner: UUID, sid: UUID):
-    row = (
-        await db.execute(
-            lookup(cfg).where(Account.id == owner, Session.id == sid).with_for_update()
-        )
-    ).first()
+    row = await lock_active(db, cfg, owner, sid)
     if not row:
         raise unauthorized()
     return row[0], row[1]

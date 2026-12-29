@@ -6,6 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.runtime import Runtime
 from app.db.models import Account, Challenge, Email, Outbox, PendingSignup, RecoveryEmail
 from app.domain.exceptions import Fault
 from app.services.mail_service import MailService
@@ -176,3 +177,8 @@ async def grant(db: AsyncSession, proof: tuple[str, str], purpose: str, repeat: 
     if not row or (row.consumed_at and (not repeat or repeat != row.completion_key)):
         raise invalid()
     return row
+
+
+async def exchange_token(rt: Runtime, token: str, purpose: str, browser: str):
+    async with rt.db.begin() as db:
+        return await exchange(db, rt.cfg, token, purpose, browser)

@@ -7,6 +7,7 @@ from sqlalchemy import delete, select
 
 from app.core.runtime import Runtime
 from app.db.models import Account, Audit, Email, RecoveryEmail, Session
+from app.db.repositories import accounts
 from app.domain.exceptions import Fault
 from app.domain.identity import address
 from app.services.mail_service import MailService
@@ -92,3 +93,9 @@ async def change_contact(rt: Runtime, owner: UUID, sid: UUID, proof: tuple[str, 
         if proof is not None:
             await MailService.enqueue(db, g.address, action, a)
         db.add(Audit(owner=owner, target=owner, event=action))
+
+
+async def details(rt: Runtime, owner: UUID):
+    async with rt.db() as db:
+        contact = await accounts.recovery_email(db, owner)
+        return {"email": contact.address if contact else None}

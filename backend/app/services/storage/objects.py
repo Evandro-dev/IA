@@ -1,7 +1,3 @@
-import app.db.repositories.storage as objects
-
-"""Private, owner-scoped content. PostgreSQL serializes publishing and cleanup."""
-
 import asyncio
 import hashlib
 import os
@@ -14,10 +10,14 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import app.db.repositories.storage as objects
 from app.core.config import Settings
 from app.db.models import Resource
 from app.db.repositories.storage import lock, usage
 from app.domain.exceptions import Fault, missing
+
+"""Private, owner-scoped content. PostgreSQL serializes publishing and cleanup."""
+
 
 MIB = 1024**2
 LOCAL = "local:"

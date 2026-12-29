@@ -23,6 +23,7 @@ from app.auth import COOKIE, User, principal, throttle
 from app.core.dependencies import RT
 from app.core.runtime import Runtime
 from app.db.models import Account, ExternalIdentity, Session
+from app.db.repositories.sessions import lookup
 from app.domain.exceptions import Fault, missing
 from app.infra import oidc
 from app.schemas.identity.auth import Identity
@@ -30,7 +31,7 @@ from app.schemas.identity.identities import Completion, Start
 from app.services.identity import federation
 from app.services.identity.deletion import cancel_locked
 from app.services.identity.registration import VERSION
-from app.services.identity.sessions import digest, locked, lookup, require_recent
+from app.services.identity.sessions import digest, locked, require_recent
 
 router = APIRouter(tags=["identity"])
 

@@ -10,9 +10,10 @@ from app.core.dependencies import RT
 from app.core.principal import Principal
 from app.core.runtime import Runtime
 from app.db.models import Audit, Session
+from app.db.repositories.sessions import lookup
 from app.domain.exceptions import Fault
 from app.services.identity.credentials import hasher
-from app.services.identity.sessions import changed_client, digest, identity, lookup, unauthorized
+from app.services.identity.sessions import changed_client, digest, identity, unauthorized
 
 __all__ = ["User", "hasher", "require_admin", "throttle"]
 COOKIE = "ia_session"

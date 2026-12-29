@@ -1,15 +1,14 @@
-from app.db.repositories import memory as store
-
-"""PostgreSQL owns manual memory. Queries always operate inside one account."""
-
 import re
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Conversation, Project
+from app.db.repositories import memory as store
 from app.db.repositories.ownership import idle, owned
 from app.domain.exceptions import Fault
+
+"""PostgreSQL owns manual memory. Queries always operate inside one account."""
 
 
 async def invalidate(db: AsyncSession, chat: Conversation):

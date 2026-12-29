@@ -3,19 +3,17 @@ from fastapi import APIRouter, Request
 from app.api.registration import GRANT, enabled
 from app.auth import User, throttle
 from app.core.dependencies import RT
-from app.db.models import RecoveryEmail
 from app.schemas.identity.recovery import RecoveryProof
 from app.schemas.identity.registration import Destination
 from app.services.identity.recovery import change_contact, request_contact
+from app.services.identity.recovery import details as contact_details
 
 router = APIRouter(prefix="/me/recovery", tags=["account"])
 
 
 @router.get("")
 async def details(rt: RT, user: User):
-    async with rt.db() as db:
-        contact = await db.get(RecoveryEmail, user.id)
-        return {"email": contact.address if contact else None}
+    return await contact_details(rt, user.id)
 
 
 @router.post("/start", status_code=202)

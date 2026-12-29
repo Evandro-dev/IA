@@ -12,7 +12,7 @@ from app.schemas.identity.base import NewPassword
 from app.schemas.identity.enrollment import Application, Completion
 from app.schemas.identity.registration import Destination, Proof, RecoveryRequest
 from app.services.identity import enrollment, recovery
-from app.services.identity.challenges import exchange
+from app.services.identity.challenges import exchange_token
 from app.services.identity.limits import neutral_response
 from app.services.identity.registration import DOCUMENTS, VERSION, reset
 
@@ -63,14 +63,9 @@ async def options(rt: RT):
 async def consume(body: Proof, rt: RT, request: Request, response: Response):
     enabled(rt, body.purpose == "signup")
     await throttle(rt, "challenge:" + source(request), 20)
-    async with rt.db.begin() as db:
-        secret, csrf, end = await exchange(
-            db,
-            rt.cfg,
-            body.token.get_secret_value(),
-            body.purpose,
-            request.cookies.get(BROWSER, ""),
-        )
+    secret, csrf, end = await exchange_token(
+        rt, body.token.get_secret_value(), body.purpose, request.cookies.get(BROWSER, "")
+    )
     response.set_cookie(
         GRANT,
         secret,
