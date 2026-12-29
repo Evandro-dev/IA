@@ -6,7 +6,6 @@ from app.db.models import Project
 from app.db.repositories import projects as project_store
 from app.db.repositories.audit import notice
 from app.db.repositories.ownership import owned
-from app.db.repositories.projects import remove_project
 from app.domain.exceptions import Fault
 from app.schemas.common import Item, Title
 
@@ -19,7 +18,8 @@ async def projects(rt: Runtime, user: Principal, limit: int = 50, offset: int = 
 
 async def create_project(rt: Runtime, user: Principal, body: Title) -> Item:
     async with rt.db.begin() as db:
-        row = await project_store.create(db, user.id, body.title)
+        row = project_store.add_project(db, user.id, body.title)
+        await db.flush()
         notice(db, row, "project.created")
         return Item.model_validate(row)
 
@@ -30,7 +30,7 @@ async def delete_project(rt: Runtime, user: Principal, id: UUID):
         if await project_store.has_links(db, id):
             raise Fault(409, "in_use", "O projeto ainda possui vínculos.")
         notice(db, row, "project.deleted")
-        await remove_project(db, row)
+        await project_store.remove_project(db, row)
 
 
 async def project_detail(id: UUID, rt: Runtime, user: Principal) -> Item:

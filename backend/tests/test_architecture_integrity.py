@@ -209,8 +209,16 @@ class ArchitectureIntegrityTests(unittest.TestCase):
                     failures.append((path.name, node.lineno, node.func.attr))
         self.assertEqual(failures, [])
 
+    def test_repositories_leave_transaction_control_to_services(self):
+        operations = {"begin", "begin_nested", "flush", "commit", "rollback"}
+        for path in (APP_ROOT / "db" / "repositories").rglob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                    self.assertNotIn(node.func.attr, operations, (path, node.lineno))
+
     def test_database_models_do_not_execute_queries(self):
-        for path in (APP_ROOT / "db" / "models").glob("*.py"):
+        for path in (APP_ROOT / "db" / "models").rglob("*.py"):
             tree = ast.parse(path.read_text(encoding="utf8"))
             for node in ast.walk(tree):
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):

@@ -3,9 +3,33 @@ from unittest.mock import patch
 
 from sqlalchemy import func, select
 
-from app.db.models import Audit
+from app.db.models import Audit, Project
 from app.db.repositories.accounts import require_account
 from tests.test_platform import PlatformFixture
+
+
+class ProjectTransactions(PlatformFixture):
+    async def test_created_project_and_audit_share_id(self):
+        await self.login()
+        result = await self.client.post("projects", json={"title": "Projeto de teste"})
+        self.assertEqual(result.status_code, 201)
+        async with self.rt.db() as db:
+            target = await db.scalar(
+                select(Audit.target).where(
+                    Audit.owner == self.account.id, Audit.event == "project.created"
+                )
+            )
+        self.assertEqual(str(target), result.json()["id"])
+
+    async def test_failed_audit_rolls_back_flushed_project(self):
+        await self.login()
+        with patch("app.services.workspace.projects.notice", side_effect=RuntimeError("audit")):
+            result = await self.client.post("projects", json={"title": "Projeto incompleto"})
+        self.assertEqual(result.status_code, 500)
+        async with self.rt.db() as db:
+            self.assertIsNone(
+                await db.scalar(select(Project.id).where(Project.owner == self.account.id))
+            )
 
 
 class PreferencesTransactions(PlatformFixture):

@@ -6,8 +6,9 @@ from app.services.mail.events import metrics as mail_metrics
 
 
 async def readiness(db: AsyncSession, rt: Runtime):
-    await probe(db)
+    # The session checks out a PostgreSQL connection only on the first query.
     await rt.redis.ping()
+    await probe(db)
 
 
 async def metrics(rt: Runtime):

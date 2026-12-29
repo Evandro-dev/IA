@@ -5,13 +5,15 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import httpx2 as http
 from fastapi.testclient import TestClient
 from openai import AsyncOpenAI
+from redis.exceptions import RedisError
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.ai.catalog import ASTRA
 from app.core.config import Settings
@@ -277,6 +279,22 @@ class PlatformFixture(unittest.IsolatedAsyncioTestCase):
 
 
 class Integration(PlatformFixture):
+    async def test_readiness_does_not_query_postgres_when_redis_is_down(self):
+        with (
+            patch.object(self.rt.redis, "ping", new_callable=AsyncMock, side_effect=RedisError),
+            patch("app.services.monitoring.probe") as probe,
+        ):
+            result = await self.client.get("http://localhost/health/ready")
+        self.assertEqual(result.status_code, 503)
+        self.assertEqual(result.json()["code"], "storage")
+        probe.assert_not_awaited()
+
+    async def test_readiness_requires_postgres_after_redis_succeeds(self):
+        with patch("app.services.monitoring.probe", side_effect=SQLAlchemyError):
+            result = await self.client.get("http://localhost/health/ready")
+        self.assertEqual(result.status_code, 503)
+        self.assertEqual(result.json()["code"], "storage")
+
     async def test_isolation_session_and_redis(self):
         await self.login()
         self.assertEqual((await self.client.get("http://localhost/health/ready")).status_code, 200)

@@ -31,6 +31,8 @@ O backend funciona como um monólito modular. API, CLI e worker reutilizam os se
 
 ## Contratos que exigem atenção
 
+- `core/runtime.py` registra o encerramento de cada cliente logo após a criação. As liberações seguem a ordem inversa, inclusive quando a inicialização é parcial ou outra liberação falha. Em `/health/ready`, o Redis responde antes da primeira consulta para evitar reter uma conexão do PostgreSQL durante a espera.
+- `core/security.py` concentra a verificação CSRF e o cálculo dos resumos usados na autenticação. Os cabeçalhos HTTP ficam em `core/middlewares/headers.py`. Em `core/`, apenas `dependencies.py` importa serviços para a injeção de dependências.
 - O middleware externo protege origem, limites e cabeçalhos antes de Trusted Host e CORS. A política de origem e a validação CSRF têm funções distintas. Preserve `no-store` no HTML, nos erros e nas respostas da API.
 - Enquanto uma resposta SSE permanece aberta, o serviço verifica a sessão e a conversa com leituras curtas. O transporte fecha o iterador ao desconectar. Os adapters de IA recebem interfaces de leitura de `domain/references.py`.
 - O armazenamento distingue o objeto local das referências remotas. O bloqueio transacional protege cota, deduplicação e remoção do último vínculo. O envio de anexos continua sob demanda.

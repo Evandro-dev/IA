@@ -16,10 +16,9 @@ async def list_owned(db: AsyncSession, owner: UUID, limit: int, offset: int):
     )
 
 
-async def create(db: AsyncSession, owner: UUID, title: str) -> Project:
+def add_project(db: AsyncSession, owner: UUID, title: str) -> Project:
     row = Project(owner=owner, title=title)
     db.add(row)
-    await db.flush()
     return row
 
 
