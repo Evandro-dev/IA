@@ -1,6 +1,8 @@
 """Reference contracts from c61824f. Review changes alongside migrations or API changes."""
 
 import json
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -39,6 +41,24 @@ class ContractTests(unittest.TestCase):
                 else:
                     self.assertEqual(items, actual[section])
         self.assertEqual(expected.keys(), actual.keys())
+
+    def test_alembic_registry_in_clean_process(self):
+        # Importing the app first can conceal missing model imports in Alembic.
+        command = (
+            "import json,sys;from app.db.models import metadata;"
+            "assert 'app.entrypoints.main' not in sys.modules;"
+            "print(json.dumps(sorted(metadata.tables)))"
+        )
+        result = subprocess.run(
+            [sys.executable, "-B", "-c", command],
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=FIXTURES.parents[1],
+            timeout=25,
+        )
+        expected = json.loads((FIXTURES / "postgres.json").read_text(encoding="utf8"))
+        self.assertEqual(json.loads(result.stdout), sorted(expected))
 
     def test_tables_constraints_and_indexes(self):
         expected = json.loads((FIXTURES / "postgres.json").read_text(encoding="utf8"))

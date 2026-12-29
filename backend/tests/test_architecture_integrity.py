@@ -120,6 +120,102 @@ class ArchitectureIntegrityTests(unittest.TestCase):
                     (path, name),
                 )
 
+    def test_layer_boundaries(self):
+        transport = ("fastapi", "starlette", "app.api", "app.entrypoints", "app.core.dependencies")
+        forbidden = {
+            "services": transport,
+            "entrypoints": ("app.db.models", "app.db.repositories"),
+            "db": (*transport, "app.infra", "app.services", "app.schemas", "app.ai"),
+            "schemas": (
+                *transport,
+                "app.infra",
+                "app.services",
+                "app.db",
+                "sqlalchemy",
+                "redis",
+                "openai",
+            ),
+            "api": ("app.db", "sqlalchemy", "app.entrypoints"),
+            "infra": (*transport, "app.services", "app.db", "sqlalchemy"),
+            "ai": (*transport, "app.services", "app.db", "sqlalchemy"),
+            "domain": (*transport, "app.policies", "app.ai"),
+        }
+        failures = []
+        for path in iter_python_files():
+            layer = path.relative_to(APP_ROOT).parts[0]
+            for name in imported_modules(path):
+                for prefix in forbidden.get(layer, ()):
+                    if name == prefix or name.startswith(prefix + "."):
+                        failures.append((path.relative_to(APP_ROOT), name))
+        self.assertEqual(failures, [])
+
+    def test_services_use_repositories_for_queries(self):
+        failures = []
+        operations = {
+            "execute",
+            "get",
+            "scalar",
+            "scalars",
+            "stream",
+            "stream_scalars",
+            "add",
+            "delete",
+            "add_all",
+        }
+        for path in (APP_ROOT / "services").rglob("*.py"):
+            for name in imported_modules(path):
+                if name in {
+                    "sqlalchemy.select",
+                    "sqlalchemy.insert",
+                    "sqlalchemy.delete",
+                    "sqlalchemy.update",
+                    "sqlalchemy.text",
+                    "sqlalchemy.dialects.postgresql.insert",
+                }:
+                    failures.append((path.name, 0, name))
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf8"))):
+                if (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and ast.unparse(node.func.value) in {"db", "session"}
+                    and node.func.attr in operations
+                ):
+                    failures.append((path.name, node.lineno, node.func.attr))
+        self.assertEqual(failures, [])
+
+    def test_database_models_do_not_execute_queries(self):
+        for path in (APP_ROOT / "db" / "models").glob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf8"))
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    self.assertNotIn(
+                        "property", [ast.unparse(d) for d in node.decorator_list], path
+                    )
+                if isinstance(node, ast.Call):
+                    self.assertNotIn(
+                        ast.unparse(node.func), {"select", "update", "delete", "insert"}, path
+                    )
+
+    def test_application_root_only_contains_packages(self):
+        self.assertEqual([p.name for p in APP_ROOT.glob("*.py")], ["__init__.py"])
+        for file in iter_python_files():
+            for name in imported_modules(file):
+                self.assertNotIn(
+                    name,
+                    {
+                        "app.main",
+                        "app.manage",
+                        "app.worker",
+                        "app.config",
+                        "app.auth",
+                        "app.infra.resources",
+                        "app.infra.models",
+                        "app.infra.identity_models",
+                        "app.domain.contracts",
+                    },
+                    file,
+                )
+
     def test_no_duplicate_import_statements(self):
         failures = []
         for path in iter_python_files():
