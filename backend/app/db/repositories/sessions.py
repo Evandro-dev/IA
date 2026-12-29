@@ -76,3 +76,11 @@ async def touch(db: AsyncSession, sid: UUID, prior: datetime | None, now: dateti
         .where(Session.id == sid, Session.last_seen_at == prior)
         .values(last_seen_at=now)
     )
+
+
+async def lock_previous(db: AsyncSession, token_hash: str, owner: UUID):
+    return await db.scalar(
+        select(Session)
+        .where(Session.digest == token_hash, Session.owner == owner)
+        .with_for_update()
+    )

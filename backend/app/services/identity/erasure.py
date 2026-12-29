@@ -1,34 +1,15 @@
-"""Resume one bounded deletion step at a time, independent of user sessions."""
-
 import asyncio
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
 from openai import OpenAIError
-from sqlalchemy import delete, func, select
 
+import app.db.repositories.deletion as store
 from app.ai.files import delete_remote
 from app.core.runtime import Runtime
 from app.db.models import (
-    Acceptance,
-    Account,
-    AccountDeletion,
-    Audit,
-    Challenge,
-    Conversation,
-    Email,
-    ExternalIdentity,
-    Memory,
-    Outbox,
-    PendingSignup,
-    Profile,
-    Project,
-    RecoveryEmail,
     Resource,
-    Run,
-    Session,
-    Task,
 )
 from app.db.repositories import accounts
 from app.db.repositories.storage import lock
@@ -36,6 +17,8 @@ from app.domain.exceptions import Fault
 from app.services.storage.objects import LOCAL, unlink_last
 
 from .deletion import last_admin
+
+"""Resume one bounded deletion step at a time, independent of user sessions."""
 
 
 def mark(root: Path | None, owner: UUID):
@@ -54,13 +37,7 @@ def mark(root: Path | None, owner: UUID):
 
 async def remove_file(rt: Runtime, db, item: Resource):
     if not item.remote.startswith(LOCAL):
-        shared = await db.scalar(
-            select(Resource.id)
-            .where(
-                Resource.id != item.id, Resource.kind == item.kind, Resource.remote == item.remote
-            )
-            .limit(1)
-        )
+        shared = await store.shared_remote(db, item)
         if not shared:
             async with asyncio.timeout(30):
                 await delete_remote(rt.ai, item)
@@ -68,39 +45,10 @@ async def remove_file(rt: Runtime, db, item: Resource):
     await db.delete(item)
 
 
-async def remove_records(db, account: Account):
-    owner = account.id
-    primary = await accounts.email(db, owner)
-    if primary:
-        # Retire unfinished enrollments for the same address without touching other users.
-        ids = select(PendingSignup.id).where(
-            func.lower(PendingSignup.address) == primary.comparison_key
-        )
-        for model in (Challenge, Outbox):
-            await db.execute(
-                delete(model).where(
-                    model.account_id.is_(None),
-                    (model.parent_id.in_(ids))
-                    | (
-                        model.purpose.in_(["signup", "grant.signup", "reset"])
-                        & (func.lower(model.address) == primary.comparison_key)
-                    ),
-                )
-            )
-        await db.execute(
-            delete(PendingSignup).where(func.lower(PendingSignup.address) == primary.comparison_key)
-        )
-    for entity in (Session, Task, Memory, Run, Conversation, Project, Audit):
-        await db.execute(delete(entity).where(entity.owner == owner))
-    for model in (Acceptance, Challenge, ExternalIdentity, Outbox, RecoveryEmail, Email, Profile):
-        await db.execute(delete(model).where(model.account_id == owner))
-    await db.delete(account)
-
-
 async def advance(rt: Runtime, owner: UUID):
     async with rt.db.begin() as db:
         account = await accounts.get_account(db, owner, lock=True)
-        row = await db.get(AccountDeletion, owner, with_for_update=True)
+        row = await store.lock_request(db, owner)
         now = datetime.now(UTC)
         if (
             not account
@@ -117,14 +65,12 @@ async def advance(rt: Runtime, owner: UUID):
             return True
         await lock(db)
         await asyncio.to_thread(mark, rt.cfg.objects_dir, owner)
-        item = await db.scalar(
-            select(Resource).where(Resource.owner == owner).limit(1).with_for_update()
-        )
+        item = await store.lock_next_file(db, owner)
         if item:
             await remove_file(rt, db, item)
             row.next_attempt = now
         else:
-            await remove_records(db, account)
+            await store.remove_records(db, account)
             row.state = "complete"
             row.completed_at = now
         return True
@@ -132,17 +78,7 @@ async def advance(rt: Runtime, owner: UUID):
 
 async def erase_next(rt: Runtime):
     async with rt.db.begin() as db:
-        entry = await db.scalar(
-            select(AccountDeletion)
-            .where(
-                AccountDeletion.state != "complete",
-                AccountDeletion.due_at <= func.now(),
-                AccountDeletion.next_attempt <= func.now(),
-            )
-            .order_by(AccountDeletion.next_attempt)
-            .limit(1)
-            .with_for_update(skip_locked=True)
-        )
+        entry = await store.next_due(db)
         if not entry:
             return False
         owner = entry.account_id

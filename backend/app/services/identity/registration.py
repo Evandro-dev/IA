@@ -1,10 +1,9 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, update
-
+import app.db.repositories.challenges as store
 from app.core.runtime import Runtime
-from app.db.models import Acceptance, Account, Audit, Challenge, Email, Profile, Session
-from app.db.repositories import accounts
+from app.db.models import Acceptance, Account, Audit, Challenge, Email, Profile
+from app.db.repositories import accounts, sessions
 from app.schemas.identity.base import NewPassword, ProfileInput
 from app.services.mail_service import MailService
 
@@ -37,12 +36,8 @@ async def reset(rt: Runtime, proof: tuple[str, str], body: NewPassword):
         a.password_policy = "nfc"
         g.consumed_at = a.password_changed_at = datetime.now(UTC)
         a.security_version += 1
-        await db.execute(delete(Session).where(Session.owner == a.id))
-        await db.execute(
-            update(Challenge)
-            .where(Challenge.account_id == a.id, Challenge.consumed_at.is_(None))
-            .values(revoked_at=g.consumed_at)
-        )
+        await sessions.revoke_all(db, a.id)
+        await store.revoke_for_reset(db, a.id, g.consumed_at)
         db.add(Audit(owner=a.id, target=a.id, event="password.reset"))
         await notify(db, a, "password_changed")
 

@@ -2,12 +2,12 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import app.db.repositories.challenges as store
 from app.core.config import Settings
 from app.core.runtime import Runtime
-from app.db.models import Account, Challenge, Outbox, PendingSignup
+from app.db.models import Account, Challenge, Outbox
 from app.db.repositories import accounts
 from app.domain.exceptions import Fault
 from app.services.mail_service import MailService
@@ -31,18 +31,11 @@ async def notify(db: AsyncSession, a: Account, purpose: str = "changed"):
         await MailService.enqueue(db, recovery.address, purpose, a)
 
 
-async def lock_destination(db: AsyncSession, key: str, purpose: str):
-    # Serialize exchange and delivery, including the creation of replacement grants.
-    await db.execute(
-        select(func.pg_advisory_xact_lock(func.hashtextextended(key + ":" + purpose, 0)))
-    )
-
-
 async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
     if ALIASES.get(job.purpose, job.purpose) not in LINKS and job.purpose not in NOTICES:
         raise invalid()
     key = job.address.lower()
-    await lock_destination(db, key, job.purpose)
+    await store.lock_destination(db, key, job.purpose)
     now = datetime.now(UTC)
     if job.purpose == "reset" and not job.account_id:
         raise invalid()
@@ -69,7 +62,7 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
     if job.purpose in NOTICES:
         return None
     if job.purpose == "signup":
-        pending = await db.get(PendingSignup, job.parent_id)
+        pending = await store.pending(db, job.parent_id)
         if (
             not pending
             or pending.address != job.address
@@ -77,17 +70,7 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
             or cfg.signup_mode != "public"
         ):
             raise invalid()
-    await db.execute(
-        update(Challenge)
-        .where(
-            Challenge.destination == key,
-            Challenge.account_id == job.account_id,
-            Challenge.purpose.in_([job.purpose, "grant." + job.purpose]),
-            Challenge.consumed_at.is_(None),
-            Challenge.revoked_at.is_(None),
-        )
-        .values(revoked_at=now)
-    )
+    await store.invalidate_previous(db, job, key, now)
     ttl = timedelta(minutes=cfg.verification_minutes)
     if job.purpose == "reset":
         ttl = timedelta(minutes=cfg.recovery_minutes)
@@ -108,31 +91,16 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
 
 
 async def exchange(db: AsyncSession, cfg: Settings, token: str, purpose: str, browser: str = ""):
-    key = await db.scalar(
-        select(Challenge.destination).where(
-            Challenge.purpose == purpose, Challenge.token_digest == digest(token)
-        )
-    )
+    key = await store.destination(db, purpose, digest(token))
     if key is None:
         raise invalid()
-    await lock_destination(db, key, purpose)
+    await store.lock_destination(db, key, purpose)
     now = datetime.now(UTC)
-    row = await db.scalar(
-        update(Challenge)
-        .where(
-            Challenge.purpose == purpose,
-            Challenge.token_digest == digest(token),
-            Challenge.consumed_at.is_(None),
-            Challenge.revoked_at.is_(None),
-            Challenge.expires_at > func.clock_timestamp(),
-        )
-        .values(consumed_at=now)
-        .returning(Challenge)
-    )
+    row = await store.consume(db, purpose, digest(token), now)
     if not row:
         raise invalid()
     if purpose == "signup":
-        pending = await db.get(PendingSignup, row.parent_id)
+        pending = await store.pending(db, row.parent_id)
         if (
             not pending
             or pending.expires_at <= now
@@ -164,17 +132,7 @@ async def exchange(db: AsyncSession, cfg: Settings, token: str, purpose: str, br
 
 async def grant(db: AsyncSession, proof: tuple[str, str], purpose: str, repeat: UUID | None = None):
     secret, csrf = proof
-    row = await db.scalar(
-        select(Challenge)
-        .where(
-            Challenge.purpose == "grant." + purpose,
-            Challenge.token_digest == digest(secret),
-            Challenge.csrf_digest == digest(csrf),
-            Challenge.revoked_at.is_(None),
-            Challenge.expires_at > func.clock_timestamp(),
-        )
-        .with_for_update()
-    )
+    row = await store.lock_grant(db, purpose, digest(secret), digest(csrf))
     if not row or (row.consumed_at and (not repeat or repeat != row.completion_key)):
         raise invalid()
     return row

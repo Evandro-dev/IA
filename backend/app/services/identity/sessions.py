@@ -3,9 +3,9 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import app.db.repositories.sessions as store
 from app.core.config import Settings
 from app.db.models import Account, Audit, Session
 from app.db.repositories import accounts
@@ -104,11 +104,7 @@ async def issue(
 ):
     now = datetime.now(UTC)
     if previous:
-        old = await db.scalar(
-            select(Session)
-            .where(Session.digest == digest(previous), Session.owner == a.id)
-            .with_for_update()
-        )
+        old = await store.lock_previous(db, digest(previous), a.id)
         if old:
             await db.delete(old)
     row = Session(

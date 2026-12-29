@@ -1,14 +1,13 @@
-"""A pending application never grants login or replaces a previous verified account."""
-
 import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
+import app.db.repositories.registration as store
 from app.core.runtime import Runtime
-from app.db.models import Challenge, Email, ExternalIdentity, Outbox, PendingSignup
+from app.db.models import ExternalIdentity, PendingSignup
+from app.db.repositories import accounts
 from app.domain.exceptions import Fault
 from app.domain.identity import address
 from app.schemas.identity.base import ProfileInput
@@ -21,6 +20,8 @@ from .limits import allowed
 from .names import generated
 from .registration import VERSION, create_account
 from .sessions import digest
+
+"""A pending application never grants login or replaces a previous verified account."""
 
 
 def check_documents(data: Application):
@@ -42,9 +43,7 @@ async def begin(rt: Runtime, data: Application):
         return None
     encoded = await encode(raw, raw)
     async with rt.db.begin() as db:
-        exists = await db.scalar(
-            select(Email.account_id).where(Email.comparison_key == target.lower())
-        )
+        exists = await accounts.email_owner(db, target.lower())
         if not exists:
             pending = PendingSignup(
                 id=uuid4(),
@@ -65,14 +64,7 @@ async def resend(rt: Runtime, raw: str, email: str):
     if not await allowed(rt, target, "signup"):
         return
     async with rt.db.begin() as db:
-        pending = await db.scalar(
-            select(PendingSignup)
-            .where(
-                PendingSignup.browser_digest == digest(raw),
-                PendingSignup.expires_at > func.clock_timestamp(),
-            )
-            .with_for_update()
-        )
+        pending = await store.lock_browser(db, digest(raw))
         if pending and pending.address.lower() == target and pending.version == VERSION:
             await MailService.enqueue(db, pending.address, "signup", parent=pending.id)
 
@@ -83,15 +75,7 @@ async def confirm(rt: Runtime, proof: tuple[str, str], browser: str, request_id:
             g = await grant(db, proof, "signup", request_id)
             if g.consumed_at:
                 return
-            pending = await db.scalar(
-                select(PendingSignup)
-                .where(
-                    PendingSignup.id == g.parent_id,
-                    PendingSignup.browser_digest == digest(browser),
-                    PendingSignup.expires_at > func.clock_timestamp(),
-                )
-                .with_for_update()
-            )
+            pending = await store.lock_pending(db, g.parent_id, digest(browser))
             if not pending or pending.version != VERSION or pending.address != g.address:
                 raise invalid()
             now = datetime.now(UTC)
@@ -119,12 +103,7 @@ async def confirm(rt: Runtime, proof: tuple[str, str], browser: str, request_id:
                     )
                 )
             # Keep the enrollment's mail and challenges attributable after an email change.
-            for record in (Challenge, Outbox):
-                await db.execute(
-                    update(record)
-                    .where(record.parent_id == pending.id, record.account_id.is_(None))
-                    .values(account_id=account.id)
-                )
+            await store.bind_proofs(db, pending.id, account.id)
             g.consumed_at = now
             g.completion_key = request_id
             await db.delete(pending)

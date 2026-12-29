@@ -8,7 +8,7 @@ from app.core.principal import Principal
 from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
 from app.db.models import Audit, Challenge, Email
-from app.db.repositories import accounts, sessions
+from app.db.repositories import accounts, challenges, sessions
 from app.domain.exceptions import Fault
 from app.domain.identity import address
 from app.schemas.identity.email import Change, Confirm
@@ -73,7 +73,7 @@ async def start(rt: Runtime, user: Principal, grant_cookie: str, body: Change):
                 raise invalid()
             parent = old.parent_id
             intent = validate_intent(
-                await db.get(Challenge, parent, with_for_update=True),
+                await challenges.lock_intent(db, parent),
                 old,
                 new.lower(),
                 authorized=False,
@@ -103,7 +103,7 @@ async def complete(rt: Runtime, user: Principal, grant_cookie: str, body: Confir
                 if not g.parent_id:
                     raise invalid()
                 validate_intent(
-                    await db.get(Challenge, g.parent_id, with_for_update=True),
+                    await challenges.lock_intent(db, g.parent_id),
                     g,
                     g.destination,
                     authorized=True,

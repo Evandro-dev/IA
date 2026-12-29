@@ -1,13 +1,10 @@
-"""Verified destinations for password resets. Never resolve a login by recovery email."""
-
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import delete, select
-
+import app.db.repositories.recovery as store
 from app.core.runtime import Runtime
-from app.db.models import Account, Audit, Email, RecoveryEmail, Session
-from app.db.repositories import accounts
+from app.db.models import Audit, RecoveryEmail
+from app.db.repositories import accounts, sessions
 from app.domain.exceptions import Fault
 from app.domain.identity import address
 from app.services.mail_service import MailService
@@ -16,20 +13,15 @@ from .challenges import grant, invalid
 from .limits import allowed
 from .sessions import locked, require_recent
 
+"""Verified destinations for password resets. Never resolve a login by recovery email."""
+
 
 async def request_reset(rt: Runtime, email: str, alternate: bool):
     key = address(email).lower()
     if not await allowed(rt, key, "reset"):
         return
     async with rt.db.begin() as db:
-        row = (
-            await db.execute(
-                select(Account, Email, RecoveryEmail)
-                .join(Email, Email.account_id == Account.id)
-                .outerjoin(RecoveryEmail, RecoveryEmail.account_id == Account.id)
-                .where(Email.comparison_key == key, Account.status == "active")
-            )
-        ).first()
+        row = (await store.destination(db, key)).first()
         target = (row[2] if alternate else row[1]) if row else None
         if not row or not target or not row[0].password_hash:
             await MailService.enqueue(db, "", "reset")
@@ -86,7 +78,7 @@ async def change_contact(rt: Runtime, owner: UUID, sid: UUID, proof: tuple[str, 
         a.security_version += 1
         s.security_version = a.security_version
         s.reauth_until = None
-        await db.execute(delete(Session).where(Session.owner == owner, Session.id != sid))
+        await sessions.revoke_all(db, owner, sid)
         await MailService.enqueue(db, primary.address, action, a)
         if before:
             await MailService.enqueue(db, before, "recovery_email_removed", a)

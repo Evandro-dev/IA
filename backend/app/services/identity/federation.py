@@ -1,12 +1,12 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import app.db.repositories.identities as store
 from app.core.runtime import Runtime
-from app.db.models import Account, Audit, Email, ExternalIdentity, Session
+from app.db.models import Account, Audit, ExternalIdentity
 from app.db.repositories import accounts
 from app.domain.exceptions import Fault, missing
 from app.domain.identity import address
@@ -51,24 +51,14 @@ async def unlink(rt: Runtime, owner: UUID, sid: UUID, key: UUID):
     async with rt.db.begin() as db:
         a, s = await locked(db, rt.cfg, owner, sid)
         require_recent(s, "identity")
-        ext = await db.scalar(
-            select(ExternalIdentity)
-            .where(ExternalIdentity.id == key, ExternalIdentity.account_id == owner)
-            .with_for_update()
-        )
+        ext = await store.lock_link(db, key, owner)
         if not ext:
             raise missing()
-        remaining = await db.scalar(
-            select(func.count())
-            .select_from(ExternalIdentity)
-            .where(ExternalIdentity.account_id == owner, ExternalIdentity.id != key)
-        )
+        remaining = await store.count_remaining(db, owner, key)
         if (not a.password_hash and not remaining) or s.method == ext.provider:
             raise conflict()
         s.reauth_until = None
-        await db.execute(
-            delete(Session).where(Session.owner == owner, Session.method == ext.provider)
-        )
+        await store.revoke_provider(db, owner, ext.provider)
         db.add(Audit(owner=owner, target=key, event="identity.unlinked"))
         await db.delete(ext)
         await notify(db, a, "identity_unlinked")
@@ -76,16 +66,11 @@ async def unlink(rt: Runtime, owner: UUID, sid: UUID, key: UUID):
 
 async def login(rt: Runtime, p: Provider, subject: str, agent: str):
     async with rt.db.begin() as db:
-        query = select(ExternalIdentity).where(
-            ExternalIdentity.issuer == p.issuer,
-            ExternalIdentity.subject == subject,
-            ExternalIdentity.provider == p.name,
-        )
-        owner = await db.scalar(query.with_only_columns(ExternalIdentity.account_id))
+        owner = await store.subject_owner(db, p.issuer, p.name, subject)
         if not owner:
             return None
         a = await accounts.get_account(db, owner, lock=True)
-        ext = await db.scalar(query.with_for_update())
+        ext = await store.lock_identity(db, p.issuer, p.name, subject)
         if not a or not ext or ext.account_id != a.id or a.status != "active":
             raise unauthorized()
         ext.last_used_at = datetime.now(UTC)
@@ -115,9 +100,7 @@ async def register(
     now = datetime.now(UTC)
     try:
         async with rt.db.begin() as db:
-            if target and await db.scalar(
-                select(Email.account_id).where(Email.comparison_key == target.lower())
-            ):
+            if target and await accounts.email_owner(db, target.lower()):
                 raise conflict()
             account = await account_record(
                 db, social_username(profile.full_name), None, now, profile, target
@@ -142,16 +125,7 @@ async def reauthenticate(
 ):
     async with rt.db.begin() as db:
         a, s = await locked(db, rt.cfg, owner, sid)
-        ext = await db.scalar(
-            select(ExternalIdentity)
-            .where(
-                ExternalIdentity.issuer == p.issuer,
-                ExternalIdentity.subject == subject,
-                ExternalIdentity.provider == p.name,
-                ExternalIdentity.account_id == owner,
-            )
-            .with_for_update()
-        )
+        ext = await store.lock_for_reauth(db, p.issuer, p.name, subject, owner)
         if not ext or s.csrf != csrf:
             raise unauthorized()
         token = rotate(s)
