@@ -11,7 +11,7 @@ import httpx2
 from app.services.identity.credentials import hasher
 from app.core.config import settings
 from app.db.models import Account
-from app.main import create_app
+from app.entrypoints.main import create_app
 
 
 async def main():

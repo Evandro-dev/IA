@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import dialect
 from sqlalchemy.schema import CreateIndex, CreateTable
 
 from app.db.models import metadata
-from app.main import create_app
+from app.entrypoints.main import create_app
 
 FIXTURES = Path(__file__).parent / "contracts"
 

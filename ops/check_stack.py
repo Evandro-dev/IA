@@ -63,7 +63,7 @@ def main():
     name = "smoke" + secrets.token_hex(6)
     password = secrets.token_urlsafe(24)
     subprocess.run(
-        TEST + ["exec", "-T", "api", "python", "-m", "app.manage", name],
+        TEST + ["exec", "-T", "api", "python", "-m", "app.entrypoints.manage", name],
         cwd=ROOT,
         input=(password + "\n" + password + "\n").encode(),
         stdout=subprocess.DEVNULL,

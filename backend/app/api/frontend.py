@@ -1,11 +1,14 @@
-from pathlib import Path
-
 from fastapi import FastAPI
 from starlette.responses import FileResponse
 from starlette.staticfiles import StaticFiles
 
+from app.core.config import ROOT
 
-def install(app: FastAPI, dist: Path):
+DIST = ROOT.parent / "frontend" / "dist"
+
+
+def install(app: FastAPI):
+    dist = DIST
     if (dist / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 

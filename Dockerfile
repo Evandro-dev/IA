@@ -29,9 +29,9 @@ COPY backend/app app
 COPY backend/migrations migrations
 COPY backend/alembic.ini .
 USER 10001:10001
-CMD ["python","-m","app.worker"]
+CMD ["python","-m","app.entrypoints.worker"]
 
 FROM runtime AS api
 COPY --from=web /web/dist /srv/frontend/dist
 EXPOSE 8000
-CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000","--no-access-log","--no-proxy-headers","--timeout-graceful-shutdown","25"]
+CMD ["uvicorn","app.entrypoints.main:app","--host","0.0.0.0","--port","8000","--no-access-log","--no-proxy-headers","--timeout-graceful-shutdown","25"]

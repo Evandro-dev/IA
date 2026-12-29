@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.core.dependencies import require_admin
-from app.main import create_app
+from app.entrypoints.main import create_app
 from app.policies import (
     decide_code_interpreter_policy,
     decide_web_search_policy,

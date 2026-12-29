@@ -1,14 +1,13 @@
 import argparse
 import asyncio
-from datetime import UTC, datetime
 from getpass import getpass
 
 from app.core.config import settings
 from app.core.runtime import resources
-from app.db.models import Account
 from app.domain.exceptions import Fault
 from app.schemas.identity.auth import Login
 from app.services.identity.credentials import encode
+from app.services.identity.provision import provision
 
 
 async def create():
@@ -23,16 +22,8 @@ async def create():
         raise SystemExit(err.message) from None
     data = Login(username=args.username, password=password)
     assert data.username
-    async with resources(settings) as rt, rt.db.begin() as db:
-        db.add(
-            Account(
-                username=data.username.lower(),
-                password_hash=encoded,
-                password_policy="nfc",
-                password_changed_at=datetime.now(UTC),
-                admin=args.admin,
-            )
-        )
+    async with resources(settings) as rt:
+        await provision(rt, data.username, encoded, args.admin)
 
 
 if __name__ == "__main__":

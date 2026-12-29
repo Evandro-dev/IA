@@ -13,8 +13,8 @@ from sqlalchemy import func, select, update
 from app.core.config import Settings
 from app.db.models import Account, Message, Resource, Run, Session, Summary, Task
 from app.services.ai.context import clip
+from app.services.jobs import claim, maintain, process
 from app.services.storage.objects import path_of
-from app.worker import claim, maintain, process
 from tests.test_platform import PlatformFixture
 
 
@@ -381,7 +381,7 @@ class Continuity(PlatformFixture):
         job = await claim(rt)
         assert job
         with (
-            patch("app.worker.unlink_last", side_effect=OSError("interrupted")),
+            patch("app.services.jobs.unlink_last", side_effect=OSError("interrupted")),
             self.assertRaises(OSError),
         ):
             await process(rt, job)
@@ -417,7 +417,7 @@ class Continuity(PlatformFixture):
                 )
             job = await claim(self.rt)
             assert job
-            with patch("app.worker.delete_remote", side_effect=TimeoutError()):
+            with patch("app.services.jobs.delete_remote", side_effect=TimeoutError()):
                 await process(self.app.state.runtime, job)
         pending = (await self.client.get("tasks/maintenance")).json()
         self.assertEqual(pending[0]["state"], "failed")

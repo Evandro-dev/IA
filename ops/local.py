@@ -158,7 +158,7 @@ def main():
                 sys.executable,
                 "-m",
                 "uvicorn",
-                "app.main:app",
+                "app.entrypoints.main:app",
                 "--host",
                 HOST,
                 "--port",
@@ -175,13 +175,13 @@ def main():
             run(
                 sys.executable,
                 "-m",
-                "app.manage",
+                "app.entrypoints.manage",
                 args.username,
                 *(["--admin"] if args.admin else []),
                 env=env,
             )
         case "worker":
-            run(sys.executable, "-m", "app.worker", env=env)
+            run(sys.executable, "-m", "app.entrypoints.worker", env=env)
 
 
 if __name__ == "__main__":

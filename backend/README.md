@@ -78,11 +78,11 @@ Crie um banco vazio de propriedade de um papel sem privilégios administrativos 
 
 ```powershell
 uv run --locked alembic upgrade head
-uv run --locked python -m app.manage evandro --admin
-uv run --locked uvicorn app.main:app --loop asyncio:SelectorEventLoop --no-access-log --no-proxy-headers
+uv run --locked python -m app.entrypoints.manage evandro --admin
+uv run --locked uvicorn app.entrypoints.main:app --loop asyncio:SelectorEventLoop --no-access-log --no-proxy-headers
 ```
 
-Use `uv run --locked python -m app.worker` em outro terminal. O loop seletor é necessário no Windows com Psycopg assíncrono. Em Linux o Uvicorn pode usar o loop padrão.
+Use `uv run --locked python -m app.entrypoints.worker` em outro terminal. O loop seletor é necessário no Windows com Psycopg assíncrono. Em Linux o Uvicorn pode usar o loop padrão.
 
 ## Comandos de qualidade
 

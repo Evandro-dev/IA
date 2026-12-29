@@ -61,7 +61,7 @@ py ops/provision.py
 docker compose --env-file backend/.env.example config --quiet
 docker compose --env-file backend/.env.example up --build -d --wait --wait-timeout 180
 # Opcional na primeira instalação, apenas para provisionar o administrador local.
-docker compose --env-file backend/.env.example exec api python -m app.manage evandro --admin
+docker compose --env-file backend/.env.example exec api python -m app.entrypoints.manage evandro --admin
 ```
 
 As portas 8000 da aplicação e 8025 do Mailpit ficam em loopback. O SMTP é interno. A interface é compilada num estágio Node e servida pela API. Os serviços são postgres, redis, migrate, api, worker e mailpit. O Compose é um perfil local, com chaves geradas em `.secrets`. Preserve esses arquivos junto de backups protegidos. Gerar outras senhas não altera as credenciais de um volume já iniciado. Para pausar use `docker compose --env-file backend/.env.example stop --timeout 100`.

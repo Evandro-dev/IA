@@ -20,12 +20,12 @@ from app.core.rate_limit import throttle
 from app.db.models import Account, Resource, Run, Session
 from app.domain.exceptions import Fault
 from app.domain.files import validate_header
-from app.main import create_app
+from app.entrypoints.main import create_app
 from app.schemas.ai.responses import Turn
 from app.schemas.identity.auth import Identity
 from app.services.ai.stream import start_stream
 from app.services.identity.credentials import hasher
-from app.worker import claim, process
+from app.services.jobs import claim, process
 
 ORIGIN = "http://localhost:5173"
 API = "/api/v1"
@@ -51,7 +51,7 @@ class BoundaryTests(unittest.TestCase):
         shell = '<link rel="stylesheet" href="/assets/index-new.css">'
         (dist / "index.html").write_text(shell, encoding="utf8")
         (dist / "assets" / "index-new.css").write_text("body{}", encoding="utf8")
-        with patch("app.main.__file__", str(root / "backend" / "app" / "main.py")):
+        with patch("app.api.frontend.DIST", dist):
             app = create_app(Settings(work_mode="test"))
         client = self.enterContext(TestClient(app, base_url="http://localhost"))
         for path in ("/", "/login", "/login?oauth=return", "/register", "/settings/account"):

@@ -1,5 +1,4 @@
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI
 
@@ -31,7 +30,7 @@ def create_app(cfg: Settings = settings):
 
     app.include_router(router)
     app.include_router(health.router)
-    frontend.install(app, Path(__file__).resolve().parents[2] / "frontend" / "dist")
+    frontend.install(app)
     return app
 
 

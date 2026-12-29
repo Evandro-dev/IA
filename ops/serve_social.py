@@ -45,7 +45,7 @@ if __name__ == "__main__":
         thread.start()
         try:
             uvicorn.run(
-                "app.main:app",
+                "app.entrypoints.main:app",
                 host="0.0.0.0",
                 port=8443,
                 access_log=False,

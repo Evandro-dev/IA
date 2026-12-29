@@ -11,9 +11,9 @@ import uvicorn
 from app.core.config import settings
 from app.core.runtime import resources
 from app.db.models import Account
-from app.main import create_app
+from app.entrypoints.main import create_app
 from app.services.identity.credentials import hasher
-from app.worker import claim, process
+from app.services.jobs import claim, process
 
 
 async def run():
