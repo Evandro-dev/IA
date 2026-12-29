@@ -42,3 +42,11 @@ async def lock_transfer(db: AsyncSession, file_id: UUID, owner: UUID):
     return await db.scalar(
         select(Resource).where(Resource.id == file_id, Resource.owner == owner).with_for_update()
     )
+
+
+def add_resource(db: AsyncSession, row: Resource) -> None:
+    db.add(row)
+
+
+async def remove_resource(db: AsyncSession, row: Resource) -> None:
+    await db.delete(row)

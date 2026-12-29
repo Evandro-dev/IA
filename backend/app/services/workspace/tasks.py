@@ -7,6 +7,7 @@ from app.core.runtime import Runtime
 from app.db.models import Project, Task
 from app.db.repositories.audit import notice
 from app.db.repositories.ownership import owned
+from app.db.repositories.tasks import add_task
 from app.domain.exceptions import Fault, missing
 from app.schemas.workspace.tasks import TaskAction, TaskInput
 
@@ -37,7 +38,7 @@ async def create(rt: Runtime, user: Principal, body: TaskInput):
             state="pending",
             payload={"goal": body.goal},
         )
-        db.add(task)
+        add_task(db, task)
         await db.flush()
         notice(db, task, "task.created")
         return view(task)

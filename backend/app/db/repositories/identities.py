@@ -75,3 +75,11 @@ async def lock_for_reauth(db: AsyncSession, issuer: str, provider: str, subject:
         )
         .with_for_update()
     )
+
+
+def add_external_identity(db: AsyncSession, row: ExternalIdentity) -> None:
+    db.add(row)
+
+
+async def remove_external_identity(db: AsyncSession, row: ExternalIdentity) -> None:
+    await db.delete(row)

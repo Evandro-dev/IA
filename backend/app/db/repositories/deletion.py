@@ -129,3 +129,11 @@ async def next_due(db: AsyncSession):
         .limit(1)
         .with_for_update(skip_locked=True)
     )
+
+
+def add_account_deletion(db: AsyncSession, row: AccountDeletion) -> None:
+    db.add(row)
+
+
+async def remove_account_deletion(db: AsyncSession, row: AccountDeletion) -> None:
+    await db.delete(row)

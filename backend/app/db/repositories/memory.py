@@ -107,3 +107,11 @@ async def read_notes(db: AsyncSession, condition, *, details: bool = False):
 
 async def locked(db: AsyncSession, condition, key: str):
     return await db.scalar(select(Memory).where(condition, Memory.key == key).with_for_update())
+
+
+def add_memory(db: AsyncSession, row: Memory) -> None:
+    db.add(row)
+
+
+async def remove_memory(db: AsyncSession, row: Memory) -> None:
+    await db.delete(row)

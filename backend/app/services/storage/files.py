@@ -13,6 +13,7 @@ from app.db.models import Project, Resource
 from app.db.repositories import storage_report
 from app.db.repositories.audit import notice
 from app.db.repositories.ownership import idle, owned
+from app.db.repositories.resources import add_resource
 from app.db.repositories.storage import lock
 from app.domain.exceptions import Fault, missing
 from app.domain.files import validate_header
@@ -49,7 +50,7 @@ async def store(file: IncomingFile, user: Principal, rt: Runtime) -> FileView:
                 chunks(),
                 authorize=lambda: locked(db, rt.cfg, user.id, user.session),
             )
-            db.add(item)
+            add_resource(db, item)
             await db.flush()
             notice(db, item, "file.created")
         return FileView.model_validate(item)
@@ -68,7 +69,7 @@ async def store(file: IncomingFile, user: Principal, rt: Runtime) -> FileView:
     try:
         async with rt.db.begin() as db:
             await locked(db, rt.cfg, user.id, user.session)
-            db.add(item)
+            add_resource(db, item)
             await db.flush()
             notice(db, item, "file.created")
     except Exception, asyncio.CancelledError:
@@ -131,7 +132,7 @@ async def keep(rt: Runtime, user: Principal, id: UUID, body: Keep) -> FileView:
                 True,
                 None,
             )
-            db.add(row)
+            add_resource(db, row)
             await db.flush()
             notice(db, row, "file.kept")
         return FileView.model_validate(row)

@@ -6,8 +6,10 @@ from pydantic import SecretStr
 from app.core.principal import Principal
 from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
-from app.db.models import Audit, Profile
+from app.db.models import Profile
 from app.db.repositories import accounts, sessions
+from app.db.repositories.accounts import add_profile
+from app.db.repositories.audit import record
 from app.domain.exceptions import Fault
 from app.schemas.identity.account import ChangePassword, EditProfile, Reauth
 from app.schemas.identity.auth import Identity
@@ -60,8 +62,8 @@ async def edit(rt: Runtime, user: Principal, body: EditProfile):
                 setattr(p, name, value)
             p.version += 1
         else:
-            db.add(Profile(account_id=user.id, **fields))
-        db.add(Audit(owner=user.id, target=user.id, event="profile.updated"))
+            add_profile(db, Profile(account_id=user.id, **fields))
+        record(db, owner=user.id, target=user.id, event="profile.updated")
         await db.flush()
         return await details(db, user.id)
 
@@ -76,7 +78,7 @@ async def reauth(rt: Runtime, user: Principal, body: Reauth) -> tuple[Identity, 
         s.authenticated_at = datetime.now(UTC)
         s.reauth_purpose = body.purpose
         s.reauth_until = s.authenticated_at + timedelta(minutes=rt.cfg.reauth_minutes)
-        db.add(Audit(owner=user.id, target=s.id, event="reauth." + body.purpose))
+        record(db, owner=user.id, target=s.id, event="reauth." + body.purpose)
         view = await identity(db, a, s)
     return view, token
 
@@ -95,7 +97,7 @@ async def password(rt: Runtime, user: Principal, body: ChangePassword) -> tuple[
         s.authenticated_at = a.password_changed_at = datetime.now(UTC)
         await sessions.revoke_all(db, a.id, s.id)
         token = rotate(s)
-        db.add(Audit(owner=a.id, target=a.id, event="password.changed"))
+        record(db, owner=a.id, target=a.id, event="password.changed")
         await notify(db, a, "password_changed")
         view = await identity(db, a, s)
     return view, token

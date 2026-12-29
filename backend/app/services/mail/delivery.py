@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 import app.db.repositories.mail as store
 from app.core.runtime import Runtime
 from app.db.models import Attempt
+from app.db.repositories.mail import add_attempt
 from app.domain.exceptions import Fault
 from app.domain.mail import VERSION
 from app.infra.mail.simulation import Simulation
@@ -61,7 +62,7 @@ async def send_next(rt: Runtime, simulation: Simulation | None = None):
         job.attempts += 1
         job.state = "sending"
         attempt = Attempt(outbox_id=key, provider=provider, ordinal=job.attempts, state="sending")
-        db.add(attempt)
+        add_attempt(db, attempt)
     started = time.monotonic()
     result = await dispatch(rt, job, token, simulation)
     latency = int((time.monotonic() - started) * 1000)

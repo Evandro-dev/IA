@@ -9,6 +9,7 @@ from app.core.config import Settings
 from app.core.runtime import Runtime
 from app.db.models import Account, Challenge, Outbox
 from app.db.repositories import accounts
+from app.db.repositories.challenges import add_challenge
 from app.domain.exceptions import Fault
 from app.domain.mail import ALIASES, LINKS, NOTICES
 from app.services.mail.service import MailService
@@ -75,7 +76,8 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
     if job.purpose == "reset":
         ttl = timedelta(minutes=cfg.recovery_minutes)
     token = secrets.token_urlsafe(32)
-    db.add(
+    add_challenge(
+        db,
         Challenge(
             purpose=job.purpose,
             destination=key,
@@ -85,7 +87,7 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
             account_id=job.account_id,
             security_version=job.security_version,
             parent_id=job.parent_id,
-        )
+        ),
     )
     return token
 
@@ -114,7 +116,8 @@ async def exchange(db: AsyncSession, cfg: Settings, token: str, purpose: str, br
     secret, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     ttl = timedelta(minutes=cfg.grant_minutes)
     end = min(row.expires_at, now + ttl)
-    db.add(
+    add_challenge(
+        db,
         Challenge(
             purpose="grant." + purpose,
             address=row.address,
@@ -125,7 +128,7 @@ async def exchange(db: AsyncSession, cfg: Settings, token: str, purpose: str, br
             csrf_digest=digest(csrf),
             parent_id=row.parent_id,
             expires_at=end,
-        )
+        ),
     )
     return secret, csrf, end
 

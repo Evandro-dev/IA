@@ -55,3 +55,11 @@ async def project_title(db: AsyncSession, chat: Conversation):
     return await db.scalar(
         select(Project.title).where(Project.owner == chat.owner, Project.id == chat.project_id)
     )
+
+
+def add_summary(db: AsyncSession, row: Summary) -> None:
+    db.add(row)
+
+
+async def remove_summary(db: AsyncSession, row: Summary) -> None:
+    await db.delete(row)

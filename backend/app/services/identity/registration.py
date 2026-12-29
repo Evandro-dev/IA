@@ -2,8 +2,11 @@ from datetime import UTC, datetime
 
 import app.db.repositories.challenges as store
 from app.core.runtime import Runtime
-from app.db.models import Acceptance, Account, Audit, Challenge, Email, Profile
+from app.db.models import Acceptance, Account, Challenge, Email, Profile
 from app.db.repositories import accounts, sessions
+from app.db.repositories.accounts import add_account, add_email, add_profile
+from app.db.repositories.audit import record
+from app.db.repositories.registration import add_acceptance
 from app.schemas.identity.base import NewPassword, ProfileInput
 from app.services.mail.service import MailService
 
@@ -38,7 +41,7 @@ async def reset(rt: Runtime, proof: tuple[str, str], body: NewPassword):
         a.security_version += 1
         await sessions.revoke_all(db, a.id)
         await store.revoke_for_reset(db, a.id, g.consumed_at)
-        db.add(Audit(owner=a.id, target=a.id, event="password.reset"))
+        record(db, owner=a.id, target=a.id, event="password.reset")
         await notify(db, a, "password_changed")
 
 
@@ -60,22 +63,26 @@ async def account_record(
         password_policy="nfc",
         password_changed_at=now if encoded else None,
     )
-    db.add(a)
+    add_account(db, a)
     await db.flush()
-    db.add(Profile(account_id=a.id, **body.model_dump(include=set(ProfileInput.model_fields))))
+    add_profile(
+        db, Profile(account_id=a.id, **body.model_dump(include=set(ProfileInput.model_fields)))
+    )
     if target:
-        db.add(
-            Email(account_id=a.id, address=target, comparison_key=target.lower(), verified_at=now)
+        add_email(
+            db,
+            Email(account_id=a.id, address=target, comparison_key=target.lower(), verified_at=now),
         )
-    db.add(Audit(owner=a.id, target=a.id, event="registered"))
+    record(db, owner=a.id, target=a.id, event="registered")
     for kind, document in DOCUMENTS.items():
-        db.add(
+        add_acceptance(
+            db,
             Acceptance(
                 account_id=a.id,
                 kind=kind,
                 version=VERSION,
                 document_digest=digest(document),
                 action="accept" if kind == "terms" else "acknowledge",
-            )
+            ),
         )
     return a

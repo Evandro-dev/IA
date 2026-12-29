@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 
 from app.core.runtime import Runtime
-from app.db.models import Audit
+from app.db.repositories.audit import record
 from app.domain.exceptions import Fault
 
 from .sessions import identity, locked, require_recent
@@ -75,7 +75,7 @@ async def rename(rt: Runtime, owner: UUID, sid: UUID, value: str):
             a.username = key
             a.username_changed_at = now
             s.reauth_until = None
-            db.add(Audit(owner=a.id, target=a.id, event="username.changed"))
+            record(db, owner=a.id, target=a.id, event="username.changed")
             await db.flush()
             return await identity(db, a, s)
     except IntegrityError:

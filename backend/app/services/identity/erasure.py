@@ -14,6 +14,7 @@ from app.db.models import (
     Resource,
 )
 from app.db.repositories import accounts
+from app.db.repositories.resources import remove_resource
 from app.db.repositories.storage import lock
 from app.domain.exceptions import Fault
 from app.services.storage.objects import LOCAL, unlink_last
@@ -42,7 +43,7 @@ async def remove_file(rt: Runtime, db, item: Resource):
             async with asyncio.timeout(30):
                 await delete_remote(rt.ai, item)
     await unlink_last(db, rt.cfg, item)
-    await db.delete(item)
+    await remove_resource(db, item)
 
 
 async def advance(rt: Runtime, owner: UUID):

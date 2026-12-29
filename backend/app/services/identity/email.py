@@ -7,8 +7,11 @@ from sqlalchemy.exc import IntegrityError
 from app.core.principal import Principal
 from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
-from app.db.models import Audit, Challenge, Email
+from app.db.models import Challenge, Email
 from app.db.repositories import accounts, challenges, sessions
+from app.db.repositories.accounts import add_email
+from app.db.repositories.audit import record
+from app.db.repositories.challenges import add_challenge
 from app.domain.exceptions import Fault
 from app.domain.identity import address
 from app.schemas.identity.email import Change, Confirm
@@ -48,7 +51,8 @@ async def start(rt: Runtime, user: Principal, grant_cookie: str, body: Change):
             if not body.proof_csrf:
                 if await allowed(rt, previous.comparison_key, "old"):
                     parent = uuid4()
-                    db.add(
+                    add_challenge(
+                        db,
                         Challenge(
                             id=parent,
                             account_id=a.id,
@@ -59,7 +63,7 @@ async def start(rt: Runtime, user: Principal, grant_cookie: str, body: Change):
                             token_digest=digest(secrets.token_urlsafe(32)),
                             expires_at=datetime.now(UTC)
                             + timedelta(minutes=2 * rt.cfg.verification_minutes),
-                        )
+                        ),
                     )
                     await MailService.enqueue(db, previous.address, "old", a, parent)
                 return {"next": "old"}
@@ -115,19 +119,20 @@ async def complete(rt: Runtime, user: Principal, grant_cookie: str, body: Confir
                     now,
                 )
             else:
-                db.add(
+                add_email(
+                    db,
                     Email(
                         account_id=a.id,
                         address=g.address,
                         comparison_key=g.destination,
                         verified_at=now,
-                    )
+                    ),
                 )
             await MailService.enqueue(db, g.address, "email_changed", a)
             backup = await accounts.recovery_email(db, a.id)
             if backup:
                 await MailService.enqueue(db, backup.address, "email_changed", a)
-            db.add(Audit(owner=a.id, target=a.id, event="email.changed"))
+            record(db, owner=a.id, target=a.id, event="email.changed")
             await sessions.revoke_all(db, a.id)
     except IntegrityError:
         raise Fault(409, "email_conflict", "Não foi possível concluir a alteração.") from None

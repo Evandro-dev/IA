@@ -10,6 +10,8 @@ import app.db.repositories.registration as store
 from app.core.runtime import Runtime
 from app.db.models import ExternalIdentity, PendingSignup
 from app.db.repositories import accounts
+from app.db.repositories.identities import add_external_identity
+from app.db.repositories.registration import add_pending_signup, remove_pending_signup
 from app.domain.exceptions import Fault
 from app.domain.identity import address
 from app.schemas.identity.base import ProfileInput
@@ -54,7 +56,7 @@ async def begin(rt: Runtime, data: Application):
                 version=VERSION,
                 expires_at=datetime.now(UTC) + timedelta(minutes=rt.cfg.verification_minutes),
             )
-            db.add(pending)
+            add_pending_signup(db, pending)
             await MailService.enqueue(db, target, "signup", parent=pending.id)
     return secret
 
@@ -94,18 +96,19 @@ async def confirm(rt: Runtime, proof: tuple[str, str], browser: str, request_id:
                 g,
             )
             if pending.provider:
-                db.add(
+                add_external_identity(
+                    db,
                     ExternalIdentity(
                         account_id=account.id,
                         provider=pending.provider,
                         issuer=pending.issuer,
                         subject=pending.subject,
-                    )
+                    ),
                 )
             # Keep the enrollment's mail and challenges attributable after an email change.
             await store.bind_proofs(db, pending.id, account.id)
             g.consumed_at = now
             g.completion_key = request_id
-            await db.delete(pending)
+            await remove_pending_signup(db, pending)
     except IntegrityError:
         raise invalid() from None

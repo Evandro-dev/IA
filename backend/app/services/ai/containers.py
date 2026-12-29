@@ -8,6 +8,7 @@ from app.core.runtime import Runtime
 from app.db.models import Conversation, Resource
 from app.db.repositories.audit import notice
 from app.db.repositories.ownership import idle, owned
+from app.db.repositories.resources import add_resource
 from app.domain.exceptions import Fault, missing
 from app.schemas.common import Title
 from app.schemas.workspace.files import FileView
@@ -32,7 +33,7 @@ async def create(rt: Runtime, user: Principal, body: Title) -> FileView:
         row = Resource(
             owner=user.id, remote=remote, kind="container", name=body.title, mime="", size=0
         )
-        db.add(row)
+        add_resource(db, row)
         await db.flush()
         notice(db, row, "container.created")
         return FileView.model_validate(row)
@@ -72,7 +73,7 @@ async def attach(rt: Runtime, user: Principal, key: UUID, file_id: UUID) -> File
             mime=file.mime,
             size=file.size,
         )
-        db.add(item)
+        add_resource(db, item)
         await db.flush()
         notice(db, item, "container.attached")
         return FileView.model_validate(item)

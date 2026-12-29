@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Challenge, Outbox, PendingSignup
+from app.db.models import Acceptance, Challenge, Outbox, PendingSignup
 
 
 async def bind_proofs(db: AsyncSession, pending_id: UUID, account_id: UUID):
@@ -36,3 +36,15 @@ async def lock_pending(db: AsyncSession, parent: UUID | None, browser_hash: str)
         )
         .with_for_update()
     )
+
+
+def add_acceptance(db: AsyncSession, row: Acceptance) -> None:
+    db.add(row)
+
+
+def add_pending_signup(db: AsyncSession, row: PendingSignup) -> None:
+    db.add(row)
+
+
+async def remove_pending_signup(db: AsyncSession, row: PendingSignup) -> None:
+    await db.delete(row)

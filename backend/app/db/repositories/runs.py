@@ -90,3 +90,7 @@ async def tracked_resource(db: AsyncSession, owner: UUID, chat_id: UUID, kind: s
             Resource.remote == remote,
         )
     )
+
+
+def add_run(db: AsyncSession, row: Run) -> None:
+    db.add(row)

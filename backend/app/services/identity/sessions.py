@@ -7,9 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.db.repositories.sessions as store
 from app.core.config import Settings
-from app.db.models import Account, Audit, Session
+from app.db.models import Account, Session
 from app.db.repositories import accounts
-from app.db.repositories.sessions import lock_active
+from app.db.repositories.audit import record
+from app.db.repositories.sessions import add_session, lock_active, remove_session
 from app.domain.exceptions import Fault
 from app.schemas.identity.auth import Identity
 from app.services.mail.service import MailService
@@ -106,7 +107,7 @@ async def issue(
     if previous:
         old = await store.lock_previous(db, digest(previous), a.id)
         if old:
-            await db.delete(old)
+            await remove_session(db, old)
     row = Session(
         owner=a.id,
         security_version=a.security_version,
@@ -117,9 +118,9 @@ async def issue(
         expires_at=now + timedelta(hours=cfg.session_hours),
     )
     token = rotate(row)
-    db.add(row)
+    add_session(db, row)
     await db.flush()
-    db.add(Audit(owner=a.id, target=row.id, event="login"))
+    record(db, owner=a.id, target=row.id, event="login")
     if cfg.mail_backend != "disabled":
         primary = await accounts.email(db, a.id)
         if primary:

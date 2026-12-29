@@ -7,6 +7,7 @@ from app.db.models import Memory
 from app.db.repositories import memory as store
 from app.db.repositories.accounts import require_account
 from app.db.repositories.audit import notice
+from app.db.repositories.memory import add_memory, remove_memory
 from app.domain.exceptions import Fault
 from app.schemas.workspace.memory import Note
 from app.services.workspace.memory import scope
@@ -53,7 +54,7 @@ async def remember(
             row = Memory(
                 owner=user.id, conversation_id=id, project_id=project_id, key=key, text=body.text
             )
-            db.add(row)
+            add_memory(db, row)
             await db.flush()
         notice(db, row, "memory.saved")
         return Note(text=row.text, version=row.version)
@@ -75,4 +76,4 @@ async def forget(
             if version is not None and row.version != version:
                 raise Fault(409, "conflict", "A memória mudou. Atualize antes de excluir.")
             notice(db, row, "memory.deleted")
-            await db.delete(row)
+            await remove_memory(db, row)

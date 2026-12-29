@@ -10,7 +10,11 @@ from app.core.principal import Principal
 from app.core.runtime import Runtime
 from app.db.models import Conversation, Message, Project, Resource, Run, Task
 from app.db.repositories.audit import notice
+from app.db.repositories.conversations import add_conversation, add_message
 from app.db.repositories.ownership import idle, owned
+from app.db.repositories.resources import add_resource
+from app.db.repositories.runs import add_run
+from app.db.repositories.tasks import add_task
 from app.domain.exceptions import Fault, missing
 from app.schemas.ai.responses import FirstTurn, Turn
 from app.services.ai.context import build
@@ -37,7 +41,7 @@ async def begin(rt: Runtime, user: Principal, id: UUID | None, body: Turn):
             chat = Conversation(
                 owner=user.id, title=(body.text or "Anexo")[:120], project_id=body.project_id
             )
-            db.add(chat)
+            add_conversation(db, chat)
             await db.flush()
             id = chat.id
         elif id is not None:
@@ -64,7 +68,7 @@ async def begin(rt: Runtime, user: Principal, id: UUID | None, body: Turn):
                     raise missing()
                 copy = local_file(rt.cfg, user.id, item.name, item.mime, id)
                 copy.digest, copy.size = item.digest, item.size
-                db.add(copy)
+                add_resource(db, copy)
                 await db.flush()
                 item = copy
             item.conversation_id = id
@@ -87,16 +91,17 @@ async def begin(rt: Runtime, user: Principal, id: UUID | None, body: Turn):
             status="running",
         )
         chat.updated_at = datetime.now(UTC)
-        db.add(run)
+        add_run(db, run)
         await db.flush()
-        db.add(
+        add_message(
+            db,
             Message(
                 conversation_id=id,
                 run_id=run.id,
                 role="user",
                 text=body.text,
                 details={"files": [{"id": str(f.id), "name": f.name} for f in files]},
-            )
+            ),
         )
         await db.flush()
         notice(db, run, "run.started")
@@ -117,7 +122,8 @@ async def record_response(rt: Runtime, run: Run, response: dict[str, Any], body:
         if usage:
             current.estimated_microusd = (current.estimated_microusd or 0) + cost
         if response.get("id"):
-            db.add(
+            add_resource(
+                db,
                 Resource(
                     owner=run.owner,
                     conversation_id=run.conversation_id,
@@ -126,7 +132,7 @@ async def record_response(rt: Runtime, run: Run, response: dict[str, Any], body:
                     name="response",
                     mime="",
                     size=0,
-                )
+                ),
             )
 
 
@@ -185,13 +191,14 @@ async def finish(
                 db, run.owner, chat.id, kind, remote, name, parent
             )
             if resource and kind in {"artifact", "image"} and rt.cfg.objects_dir:
-                db.add(
+                add_task(
+                    db,
                     Task(
                         owner=run.owner,
                         kind="capture",
                         state="queued",
                         payload={"resource": str(resource)},
-                    )
+                    ),
                 )
             if not resource:
                 resource = await store.tracked_resource(db, run.owner, chat.id, kind, remote)
@@ -225,10 +232,11 @@ async def finish(
                 await track(
                     "artifact", artifact["file_id"], artifact.get("filename") or "resultado", parent
                 )
-        db.add(
+        add_message(
+            db,
             Message(
                 conversation_id=chat.id, run_id=run.id, role="assistant", text=text, details=details
-            )
+            ),
         )
     return details
 

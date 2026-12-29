@@ -5,7 +5,9 @@ from uuid import UUID
 
 import app.db.repositories.deletion as store
 from app.core.runtime import Runtime
-from app.db.models import Account, AccountDeletion, Audit
+from app.db.models import Account, AccountDeletion
+from app.db.repositories.audit import record
+from app.db.repositories.deletion import add_account_deletion, remove_account_deletion
 from app.domain.exceptions import Fault
 
 from .challenges import notify
@@ -32,11 +34,13 @@ async def schedule(rt: Runtime, owner: UUID, sid: UUID):
             )
         now = datetime.now(UTC)
         due = now + timedelta(days=rt.cfg.deletion_days)
-        db.add(AccountDeletion(account_id=owner, state="pending", due_at=due, next_attempt=due))
+        add_account_deletion(
+            db, AccountDeletion(account_id=owner, state="pending", due_at=due, next_attempt=due)
+        )
         account.status = "disabled"
         account.security_version += 1
         await store.suspend_activity(db, owner, now)
-        db.add(Audit(owner=owner, target=owner, event="account.deletion.requested"))
+        record(db, owner=owner, target=owner, event="account.deletion.requested")
         await notify(db, account, "account_deletion_requested")
         return due
 
@@ -50,8 +54,8 @@ async def cancel_locked(db, account: Account):
         or pending.due_at <= datetime.now(UTC)
     ):
         raise unauthorized()
-    await db.delete(pending)
+    await remove_account_deletion(db, pending)
     account.status = "active"
     account.security_version += 1
-    db.add(Audit(owner=account.id, target=account.id, event="account.deletion.cancelled"))
+    record(db, owner=account.id, target=account.id, event="account.deletion.cancelled")
     await notify(db, account, "account_deletion_cancelled")

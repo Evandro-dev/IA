@@ -28,3 +28,7 @@ async def has_links(db: AsyncSession, project_id: UUID) -> bool:
         if await db.scalar(select(model.id).where(model.project_id == project_id)):
             return True
     return False
+
+
+async def remove_project(db: AsyncSession, row: Project) -> None:
+    await db.delete(row)

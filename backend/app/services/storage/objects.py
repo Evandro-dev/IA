@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import app.db.repositories.storage as objects
 from app.core.config import Settings
 from app.db.models import Resource
+from app.db.repositories.resources import add_resource
 from app.db.repositories.storage import lock, usage
 from app.domain.exceptions import Fault, missing
 
@@ -158,7 +159,7 @@ async def sample(db: AsyncSession, cfg: Settings, owner: UUID, chat: UUID):
 
     item = local_file(cfg, owner, "exemplo.md", "text/plain", chat)
     await publish(db, cfg, item, chunks())
-    db.add(item)
+    add_resource(db, item)
     await db.flush()
     return item
 

@@ -5,8 +5,10 @@ from uuid import UUID
 
 import app.db.repositories.recovery as store
 from app.core.runtime import Runtime
-from app.db.models import Audit, RecoveryEmail
+from app.db.models import RecoveryEmail
 from app.db.repositories import accounts, sessions
+from app.db.repositories.accounts import add_recovery_email, remove_recovery_email
+from app.db.repositories.audit import record
 from app.domain.exceptions import Fault
 from app.domain.identity import address
 from app.services.mail.service import MailService
@@ -68,10 +70,12 @@ async def change_contact(rt: Runtime, owner: UUID, sid: UUID, proof: tuple[str, 
             if old:
                 old.address, old.verified_at = g.address, now
             else:
-                db.add(RecoveryEmail(account_id=owner, address=g.address, verified_at=now))
+                add_recovery_email(
+                    db, RecoveryEmail(account_id=owner, address=g.address, verified_at=now)
+                )
             action = "recovery_email_added"
         elif old:
-            await db.delete(old)
+            await remove_recovery_email(db, old)
             action = "recovery_email_removed"
         else:
             raise Fault(409, "recovery", "Nenhum endereço alternativo verificado.")
@@ -84,7 +88,7 @@ async def change_contact(rt: Runtime, owner: UUID, sid: UUID, proof: tuple[str, 
             await MailService.enqueue(db, before, "recovery_email_removed", a)
         if proof is not None:
             await MailService.enqueue(db, g.address, action, a)
-        db.add(Audit(owner=owner, target=owner, event=action))
+        record(db, owner=owner, target=owner, event=action)
 
 
 async def details(rt: Runtime, owner: UUID):

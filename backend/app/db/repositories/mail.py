@@ -131,3 +131,7 @@ async def insert_intent(
 
 async def by_id(db: AsyncSession, key: UUID):
     return await db.get(Outbox, key)
+
+
+def add_attempt(db: AsyncSession, row: Attempt) -> None:
+    db.add(row)

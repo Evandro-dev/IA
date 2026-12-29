@@ -6,8 +6,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.db.repositories.identities as store
 from app.core.runtime import Runtime
-from app.db.models import Account, Audit, ExternalIdentity
+from app.db.models import Account, ExternalIdentity
 from app.db.repositories import accounts
+from app.db.repositories.audit import record
+from app.db.repositories.identities import add_external_identity, remove_external_identity
 from app.domain.exceptions import Fault, missing
 from app.domain.identity import address
 from app.infra.oidc import Provider
@@ -31,9 +33,9 @@ async def attach(db: AsyncSession, a: Account, p: Provider, subject: str):
     # Both callers hold the account lock and have just verified the local identity.
     try:
         ext = ExternalIdentity(account_id=a.id, provider=p.name, issuer=p.issuer, subject=subject)
-        db.add(ext)
+        add_external_identity(db, ext)
         await db.flush()
-        db.add(Audit(owner=a.id, target=ext.id, event="identity.linked"))
+        record(db, owner=a.id, target=ext.id, event="identity.linked")
         await notify(db, a, "identity_linked")
     except IntegrityError:
         raise conflict() from None
@@ -59,8 +61,8 @@ async def unlink(rt: Runtime, owner: UUID, sid: UUID, key: UUID):
             raise conflict()
         s.reauth_until = None
         await store.revoke_provider(db, owner, ext.provider)
-        db.add(Audit(owner=owner, target=key, event="identity.unlinked"))
-        await db.delete(ext)
+        record(db, owner=owner, target=key, event="identity.unlinked")
+        await remove_external_identity(db, ext)
         await notify(db, a, "identity_unlinked")
 
 
@@ -105,14 +107,15 @@ async def register(
             account = await account_record(
                 db, social_username(profile.full_name), None, now, profile, target
             )
-            db.add(
+            add_external_identity(
+                db,
                 ExternalIdentity(
                     account_id=account.id,
                     provider=p.name,
                     issuer=p.issuer,
                     subject=subject,
                     last_used_at=now,
-                )
+                ),
             )
             await db.flush()
             return await issue(db, rt.cfg, account, agent, None, p.name)
@@ -132,5 +135,5 @@ async def reauthenticate(
         s.authenticated_at = datetime.now(UTC)
         s.reauth_until = s.authenticated_at + timedelta(minutes=rt.cfg.reauth_minutes)
         s.reauth_purpose = purpose
-        db.add(Audit(owner=owner, target=sid, event="reauth." + purpose))
+        record(db, owner=owner, target=sid, event="reauth." + purpose)
         return await identity(db, a, s), token

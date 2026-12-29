@@ -4,11 +4,7 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import (
-    Challenge,
-    Outbox,
-    PendingSignup,
-)
+from app.db.models import Challenge, Outbox, PendingSignup
 
 
 async def lock_destination(db: AsyncSession, key: str, purpose: str):
@@ -83,3 +79,7 @@ async def revoke_for_reset(db: AsyncSession, owner: UUID, now: datetime):
         .where(Challenge.account_id == owner, Challenge.consumed_at.is_(None))
         .values(revoked_at=now)
     )
+
+
+def add_challenge(db: AsyncSession, row: Challenge) -> None:
+    db.add(row)

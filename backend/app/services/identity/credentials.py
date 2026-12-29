@@ -2,9 +2,9 @@ import asyncio
 import secrets
 import unicodedata
 
+from anyio.to_thread import run_sync
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from starlette.concurrency import run_in_threadpool
 
 from app.db.models import Account
 from app.domain.exceptions import Fault
@@ -71,7 +71,7 @@ def validate(password: str, confirmation: str):
 async def encode(password: str, confirmation: str):
     value = validate(password, confirmation)
     async with LIMIT:
-        return await run_in_threadpool(hasher.hash, value)
+        return await run_sync(hasher.hash, value)
 
 
 def verify(encoded: str, password: str):
@@ -90,13 +90,13 @@ async def upgraded_hash(row: Account, value: str):
     if not row.password_hash or not hasher.check_needs_rehash(row.password_hash):
         return None
     async with LIMIT:
-        return await run_in_threadpool(hasher.hash, for_policy(row, value))
+        return await run_sync(hasher.hash, for_policy(row, value))
 
 
 async def verify_secret(row: Account | None, value: str):
     value = for_policy(row, value)
     async with LIMIT:
-        valid = await run_in_threadpool(
+        valid = await run_sync(
             verify, row.password_hash if row and row.password_hash else DUMMY, value
         )
     return bool(valid and row and row.password_hash)

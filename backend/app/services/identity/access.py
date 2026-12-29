@@ -4,8 +4,8 @@ from app.core.principal import Principal
 from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
 from app.core.security import check_csrf
-from app.db.models import Audit
 from app.db.repositories import sessions as store
+from app.db.repositories.audit import record
 from app.services.identity.sessions import changed_client, digest, identity, unauthorized
 
 
@@ -25,7 +25,7 @@ async def authenticate(
             # Revoke only the exact cookie presented. A concurrently rotated token is independent.
             revoked = await store.revoke_token(db, session.id, digest(token))
             if revoked:
-                db.add(Audit(owner=account.id, target=revoked, event="session.client_changed"))
+                record(db, owner=account.id, target=revoked, event="session.client_changed")
                 await db.commit()
             raise unauthorized()
         now = datetime.now(UTC)

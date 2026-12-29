@@ -90,3 +90,15 @@ async def latest_state(db: AsyncSession, owner: UUID, id: UUID):
         .order_by(Run.created_at.desc(), Run.id.desc())
         .limit(1)
     )
+
+
+def add_conversation(db: AsyncSession, row: Conversation) -> None:
+    db.add(row)
+
+
+def add_message(db: AsyncSession, row: Message) -> None:
+    db.add(row)
+
+
+async def remove_conversation(db: AsyncSession, row: Conversation) -> None:
+    await db.delete(row)

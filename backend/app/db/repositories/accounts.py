@@ -46,3 +46,23 @@ async def by_login(db: AsyncSession, key: str):
     else:
         query = query.where(func.lower(Account.username) == key)
     return await db.scalar(query)
+
+
+def add_account(db: AsyncSession, row: Account) -> None:
+    db.add(row)
+
+
+def add_email(db: AsyncSession, row: Email) -> None:
+    db.add(row)
+
+
+def add_profile(db: AsyncSession, row: Profile) -> None:
+    db.add(row)
+
+
+def add_recovery_email(db: AsyncSession, row: RecoveryEmail) -> None:
+    db.add(row)
+
+
+async def remove_recovery_email(db: AsyncSession, row: RecoveryEmail) -> None:
+    await db.delete(row)

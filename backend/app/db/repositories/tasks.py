@@ -44,3 +44,7 @@ async def maintenance(db: AsyncSession, owner: UUID):
         .order_by(Task.created_at)
         .limit(100)
     )
+
+
+def add_task(db: AsyncSession, row: Task) -> None:
+    db.add(row)

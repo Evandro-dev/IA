@@ -8,7 +8,9 @@ from app.core.runtime import Runtime
 from app.db.models import Conversation, Project, Resource
 from app.db.repositories import conversations as store
 from app.db.repositories.audit import notice
+from app.db.repositories.conversations import add_conversation
 from app.db.repositories.ownership import owned
+from app.db.repositories.resources import add_resource
 from app.schemas.common import Item
 from app.schemas.workspace.conversations import ChatView, EditChat, MessageView, NewConversation
 from app.services.workspace.memory import invalidate
@@ -53,12 +55,13 @@ async def create(rt: Runtime, user: Principal, body: NewConversation) -> Item:
         if body.project_id:
             await owned(db, Project, user.id, body.project_id)
         row = Conversation(owner=user.id, title=body.title, project_id=body.project_id)
-        db.add(row)
+        add_conversation(db, row)
         await db.flush()
         notice(db, row, "conversation.created")
         if body.remote_thread:
             row.thread = await create_thread(rt.ai)
-            db.add(
+            add_resource(
+                db,
                 Resource(
                     owner=user.id,
                     conversation_id=row.id,
@@ -67,7 +70,7 @@ async def create(rt: Runtime, user: Principal, body: NewConversation) -> Item:
                     name="thread",
                     mime="",
                     size=0,
-                )
+                ),
             )
         return Item.model_validate(row)
 

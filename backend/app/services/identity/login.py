@@ -3,8 +3,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.principal import Principal
 from app.core.rate_limit import throttle
 from app.core.runtime import Runtime
-from app.db.models import Account, Audit
+from app.db.models import Account
 from app.db.repositories import accounts, sessions
+from app.db.repositories.audit import record
 from app.domain.exceptions import Fault
 from app.domain.identity import address
 from app.schemas.identity.auth import Login
@@ -63,4 +64,4 @@ async def login(rt: Runtime, payload: Login, source_key: str, agent: str, previo
 async def logout(rt: Runtime, user: Principal):
     async with rt.db.begin() as db:
         await sessions.revoke(db, user.session, user.id)
-        db.add(Audit(owner=user.id, target=user.session, event="logout"))
+        record(db, owner=user.id, target=user.session, event="logout")

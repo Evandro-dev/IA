@@ -4,7 +4,7 @@ from uuid import UUID
 import app.db.repositories.sessions as store
 from app.core.principal import Principal
 from app.core.runtime import Runtime
-from app.db.models import Audit
+from app.db.repositories.audit import record
 from app.domain.exceptions import missing
 from app.services.identity.sessions import locked, require_recent, unauthorized
 
@@ -60,7 +60,7 @@ async def revoke(id: UUID, rt: Runtime, user: Principal):
             raise unauthorized()
         if not await store.revoke(db, id, user.id):
             raise missing()
-        db.add(Audit(owner=user.id, target=id, event="session.revoked"))
+        record(db, owner=user.id, target=id, event="session.revoked")
 
 
 async def revoke_all(rt: Runtime, user: Principal, keep_current: bool = False):
@@ -75,4 +75,4 @@ async def revoke_all(rt: Runtime, user: Principal, keep_current: bool = False):
             s.reauth_until = s.reauth_purpose = None
         await store.revoke_all(db, user.id, user.session if keep_current else None)
         event = "sessions.others_revoked" if keep_current else "sessions.revoked"
-        db.add(Audit(owner=user.id, target=user.id, event=event))
+        record(db, owner=user.id, target=user.id, event=event)

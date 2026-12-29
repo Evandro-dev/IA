@@ -84,3 +84,11 @@ async def lock_previous(db: AsyncSession, token_hash: str, owner: UUID):
         .where(Session.digest == token_hash, Session.owner == owner)
         .with_for_update()
     )
+
+
+def add_session(db: AsyncSession, row: Session) -> None:
+    db.add(row)
+
+
+async def remove_session(db: AsyncSession, row: Session) -> None:
+    await db.delete(row)

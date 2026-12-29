@@ -9,6 +9,7 @@ import app.db.repositories.context as store
 from app.ai.catalog import MODES
 from app.core.config import Settings
 from app.db.models import Conversation, Message, Resource, Summary
+from app.db.repositories.context import add_summary, remove_summary
 from app.domain.context import Context
 from app.schemas.ai.responses import Turn
 from app.services.workspace.memory import retrieve
@@ -37,7 +38,7 @@ async def compact(db: AsyncSession, chat: Conversation, boundary: Message, provi
         or not summary.text
         or not await store.has_boundary(db, summary, chat.id)
     ):
-        await db.delete(summary)
+        await remove_summary(db, summary)
         await db.flush()
         summary = None
     older = await store.older_messages(db, chat, provider, boundary, summary)
@@ -46,7 +47,7 @@ async def compact(db: AsyncSession, chat: Conversation, boundary: Message, provi
             summary = Summary(
                 conversation_id=chat.id, first_id=older[0].id, version=version, text=""
             )
-            db.add(summary)
+            add_summary(db, summary)
         fragments = summary.text.splitlines()
         for m in older:
             fragment = " ".join(historical_text(m, provider).split())
