@@ -7,7 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.db.models import Account, Audit, Email, Profile, Session
+from app.db.models import Account, Audit, Session
+from app.db.repositories import accounts
 from app.db.repositories.sessions import lock_active
 from app.domain.exceptions import Fault
 from app.schemas.identity.auth import Identity
@@ -30,7 +31,7 @@ async def locked(db: AsyncSession, cfg: Settings, owner: UUID, sid: UUID):
 
 
 async def identity(db: AsyncSession, a: Account, s: Session):
-    profile = await db.get(Profile, a.id)
+    profile = await accounts.profile(db, a.id)
     return Identity(
         id=a.id,
         username=a.username,
@@ -124,7 +125,7 @@ async def issue(
     await db.flush()
     db.add(Audit(owner=a.id, target=row.id, event="login"))
     if cfg.mail_backend != "disabled":
-        primary = await db.get(Email, a.id)
+        primary = await accounts.email(db, a.id)
         if primary:
             await MailService.enqueue(db, primary.address, "new_login", a, intent=row.id)
     return await identity(db, a, row), token

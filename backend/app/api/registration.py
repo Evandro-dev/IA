@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Request, Response
 
-from app.api.auth import source
+from app.api.cookies import source
 from app.auth import throttle
 from app.core.dependencies import RT
 from app.core.runtime import Runtime

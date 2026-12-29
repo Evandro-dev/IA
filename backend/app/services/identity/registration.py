@@ -4,6 +4,7 @@ from sqlalchemy import delete, update
 
 from app.core.runtime import Runtime
 from app.db.models import Acceptance, Account, Audit, Challenge, Email, Profile, Session
+from app.db.repositories import accounts
 from app.schemas.identity.base import NewPassword, ProfileInput
 from app.services.mail_service import MailService
 
@@ -23,7 +24,7 @@ async def reset(rt: Runtime, proof: tuple[str, str], body: NewPassword):
         target = (await grant(db, proof, "reset")).account_id
     encoded = await encode(body.password.get_secret_value(), body.confirmation.get_secret_value())
     async with rt.db.begin() as db:
-        a = await db.get(Account, target, with_for_update=True)
+        a = await accounts.get_account(db, target, lock=True)
         g = await grant(db, proof, "reset")
         if (
             not a

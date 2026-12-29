@@ -3,10 +3,11 @@
 from fastapi import Request, Response
 
 from app.core.runtime import Runtime
-from app.domain.exceptions import Fault, missing
+from app.domain.exceptions import missing
 from app.infra import oidc
 from app.schemas.identity.base import Strict
 from app.services.identity.sessions import digest
+from app.services.identity.social import denied
 
 BIND = "__Host-ia_oidc"
 
@@ -24,14 +25,6 @@ def provider(rt: Runtime, name: str):
 
 def state_key(name: str, browser: str, state: str):
     return "ia:v1:oidc:" + digest(name + "." + browser + "." + state)
-
-
-def denied():
-    return Fault(
-        403,
-        "identity",
-        "Não foi possível confirmar a operação. Recomece pelo seu método de acesso.",
-    )
 
 
 class Pending(Strict):

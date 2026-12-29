@@ -42,7 +42,7 @@ async def request_contact(rt: Runtime, owner: UUID, sid: UUID, email: str):
     async with rt.db.begin() as db:
         a, s = await locked(db, rt.cfg, owner, sid)
         require_recent(s, "recovery")
-        primary = await db.get(Email, owner)
+        primary = await accounts.email(db, owner)
         if not primary or primary.comparison_key == dest.lower():
             raise Fault(
                 422,
@@ -58,10 +58,10 @@ async def change_contact(rt: Runtime, owner: UUID, sid: UUID, proof: tuple[str, 
     async with rt.db.begin() as db:
         a, s = await locked(db, rt.cfg, owner, sid)
         require_recent(s, "recovery")
-        primary = await db.get(Email, owner)
+        primary = await accounts.email(db, owner)
         if not primary:
             raise Fault(409, "recovery", "Mantenha um e-mail principal verificado.")
-        old = await db.get(RecoveryEmail, owner, with_for_update=True)
+        old = await accounts.recovery_email(db, owner, lock=True)
         before = old.address if old else None
         now = datetime.now(UTC)
         if proof is not None:

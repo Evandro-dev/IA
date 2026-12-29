@@ -141,7 +141,7 @@ class PublicEnrollment(PlatformFixture):
     async def test_login_window_precedes_credential_check(self):
         key = "ia:v1:limit:login:" + digest(self.name)
         await self.rt.redis.set(key, "10", ex=60)
-        with patch("app.api.auth.matches") as verify:
+        with patch("app.services.identity.login.matches") as verify:
             response = await self.client.post(
                 "auth/login", json={"identifier": self.name, "password": self.password}
             )

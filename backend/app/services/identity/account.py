@@ -6,8 +6,8 @@ from pydantic import SecretStr
 from app.auth import throttle
 from app.core.principal import Principal
 from app.core.runtime import Runtime
-from app.db.models import Account, Audit, Email, Profile
-from app.db.repositories import sessions
+from app.db.models import Audit, Profile
+from app.db.repositories import accounts, sessions
 from app.domain.exceptions import Fault
 from app.schemas.identity.account import ChangePassword, EditProfile, Reauth
 from app.schemas.identity.auth import Identity
@@ -17,11 +17,11 @@ from app.services.identity.sessions import identity, locked, rotate, unauthorize
 
 
 async def details(db, owner: UUID):
-    account = await db.get(Account, owner)
+    account = await accounts.get_account(db, owner)
     if not account:
         raise unauthorized()
-    p = await db.get(Profile, owner)
-    e = await db.get(Email, owner)
+    p = await accounts.profile(db, owner)
+    e = await accounts.email(db, owner)
     return {
         "status": account.status,
         "full_name": p.full_name if p else "",
@@ -36,7 +36,7 @@ async def details(db, owner: UUID):
 async def check(rt: Runtime, owner: UUID, password: SecretStr):
     await throttle(rt, "reauth:" + str(owner), 5, 300)
     async with rt.db() as db:
-        a = await db.get(Account, owner)
+        a = await accounts.get_account(db, owner)
     if not await matches(a, password.get_secret_value()):
         raise Fault(403, "credentials", "Senha incorreta.")
 
@@ -49,7 +49,7 @@ async def me(rt: Runtime, user: Principal):
 async def edit(rt: Runtime, user: Principal, body: EditProfile):
     async with rt.db.begin() as db:
         await locked(db, rt.cfg, user.id, user.session)
-        p = await db.get(Profile, user.id, with_for_update=True)
+        p = await accounts.profile(db, user.id, lock=True)
         if body.version != (p.version if p else 0):
             raise Fault(
                 409, "version", "Perfil atualizado em outra aba. Recarregue antes de salvar."

@@ -6,32 +6,21 @@ from authlib.common.errors import AuthlibBaseError
 from fastapi import APIRouter, Request, Response
 from httpx2 import HTTPError
 from joserfc.errors import JoseError
-from sqlalchemy import select
 from starlette.responses import RedirectResponse
 
-from app.api.auth import cookie, source
-from app.api.social_proof import (
-    BIND,
-    Pending,
-    clear_binding,
-    denied,
-    finish,
-    provider,
-    state_key,
-)
+from app.api.cookies import cookie, source
+from app.api.social_proof import BIND, Pending, clear_binding, finish, provider, state_key
 from app.auth import COOKIE, User, principal, throttle
 from app.core.dependencies import RT
 from app.core.runtime import Runtime
-from app.db.models import Account, ExternalIdentity, Session
-from app.db.repositories.sessions import lookup
 from app.domain.exceptions import Fault, missing
 from app.infra import oidc
 from app.schemas.identity.auth import Identity
 from app.schemas.identity.identities import Completion, Start
-from app.services.identity import federation
-from app.services.identity.deletion import cancel_locked
+from app.services.identity import federation, social
 from app.services.identity.registration import VERSION
-from app.services.identity.sessions import digest, locked, require_recent
+from app.services.identity.sessions import digest
+from app.services.identity.social import denied
 
 router = APIRouter(tags=["identity"])
 
@@ -48,19 +37,12 @@ async def signed_in(request: Request, rt: Runtime):
     token = request.cookies.get(COOKIE)
     if not token:
         return False
-    async with rt.db() as db:
-        return await db.scalar(lookup(rt.cfg).where(Session.digest == digest(token))) is not None
+    return await social.signed_in(rt, token)
 
 
 @router.get("/me/identities")
 async def methods(rt: RT, user: User):
-    async with rt.db() as db:
-        result = await db.scalars(
-            select(ExternalIdentity).where(ExternalIdentity.account_id == user.id)
-        )
-        return [
-            {"id": r.id, "provider": r.provider, "last_used_at": r.last_used_at} for r in result
-        ]
+    return await social.methods(rt, user.id)
 
 
 @router.delete("/me/identities/{id}", status_code=204)
@@ -89,14 +71,7 @@ async def begin(name: str, body: Start, rt: RT, request: Request, response: Resp
     proof = None
     if body.action == "link" or body.action in PURPOSE:
         u = await principal(request, rt, request.cookies.get(COOKIE))
-        async with rt.db() as db:
-            _, s = await locked(db, rt.cfg, u.id, u.session)
-            if body.action == "link":
-                require_recent(s, "identity")
-            if body.action in ("verify_username", "verify_sessions") and name != s.method:
-                raise denied()
-            sid = str(s.id)
-            proof = digest(s.csrf)
+        sid, proof = await social.prove_session(rt, u, body.action, name)
     elif await signed_in(request, rt):
         raise denied()
     verifier = secrets.token_urlsafe(48)
@@ -257,18 +232,5 @@ async def cancel_social(request: Request, response: Response, rt: RT):
     tx, p = await finish(rt, request)
     if tx.sid or tx.action != "cancel_deletion" or await signed_in(request, rt):
         raise denied()
-    async with rt.db.begin() as db:
-        account = await db.scalar(
-            select(Account)
-            .join(ExternalIdentity)
-            .where(
-                ExternalIdentity.provider == p.name,
-                ExternalIdentity.issuer == p.issuer,
-                ExternalIdentity.subject == tx.sub,
-            )
-            .with_for_update()
-        )
-        if not account:
-            raise denied()
-        await cancel_locked(db, account)
+    await social.cancel_deletion(rt, p.name, p.issuer, tx.sub)
     clear_binding(response)

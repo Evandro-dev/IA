@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.runtime import Runtime
-from app.db.models import Account, Challenge, Email, Outbox, PendingSignup, RecoveryEmail
+from app.db.models import Account, Challenge, Outbox, PendingSignup
+from app.db.repositories import accounts
 from app.domain.exceptions import Fault
 from app.services.mail_service import MailService
 from app.services.mail_templates import ALIASES, LINKS, NOTICES
@@ -22,10 +23,10 @@ def invalid():
 
 
 async def notify(db: AsyncSession, a: Account, purpose: str = "changed"):
-    email = await db.get(Email, a.id)
+    email = await accounts.email(db, a.id)
     if email:
         await MailService.enqueue(db, email.address, purpose, a)
-    recovery = await db.get(RecoveryEmail, a.id)
+    recovery = await accounts.recovery_email(db, a.id)
     if recovery:
         await MailService.enqueue(db, recovery.address, purpose, a)
 
@@ -46,7 +47,7 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
     if job.purpose == "reset" and not job.account_id:
         raise invalid()
     if job.account_id:
-        a = await db.get(Account, job.account_id)
+        a = await accounts.get_account(db, job.account_id)
         if (
             not a
             or (a.status != "active" and job.purpose != "account_deletion_requested")
@@ -58,11 +59,11 @@ async def issue(db: AsyncSession, cfg: Settings, job: Outbox):
         ):
             raise invalid()
         if job.purpose in ("reset", "old"):
-            email = await db.get(Email, a.id)
+            email = await accounts.email(db, a.id)
             if not email:
                 raise invalid()
             if email.address != job.address:
-                backup = await db.get(RecoveryEmail, a.id)
+                backup = await accounts.recovery_email(db, a.id)
                 if job.purpose != "reset" or not backup or backup.address != job.address:
                     raise invalid()
     if job.purpose in NOTICES:

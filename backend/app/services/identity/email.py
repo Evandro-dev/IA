@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app.auth import throttle
 from app.core.principal import Principal
 from app.core.runtime import Runtime
-from app.db.models import Audit, Challenge, Email, RecoveryEmail
+from app.db.models import Audit, Challenge, Email
 from app.db.repositories import accounts, sessions
 from app.domain.exceptions import Fault
 from app.domain.identity import address
@@ -39,10 +39,10 @@ async def start(rt: Runtime, user: Principal, grant_cookie: str, body: Change):
     async with rt.db.begin() as db:
         a, s = await locked(db, rt.cfg, user.id, user.session)
         require_recent(s, "email")
-        backup = await db.get(RecoveryEmail, a.id)
+        backup = await accounts.recovery_email(db, a.id)
         if backup and backup.address.lower() == new.lower():
             raise Fault(422, "email", "O endereço alternativo precisa ser diferente.")
-        previous = await db.get(Email, a.id, with_for_update=True)
+        previous = await accounts.email(db, a.id, lock=True)
         parent = None
         if previous:
             if not body.proof_csrf:
@@ -92,7 +92,7 @@ async def complete(rt: Runtime, user: Principal, grant_cookie: str, body: Confir
         async with rt.db.begin() as db:
             a, s = await locked(db, rt.cfg, user.id, user.session)
             require_recent(s, "email")
-            previous = await db.get(Email, a.id, with_for_update=True)
+            previous = await accounts.email(db, a.id, lock=True)
             g = await grant(db, (grant_cookie, body.proof_csrf), "email")
             if g.account_id != a.id or g.security_version != a.security_version:
                 raise invalid()
@@ -124,7 +124,7 @@ async def complete(rt: Runtime, user: Principal, grant_cookie: str, body: Confir
                     )
                 )
             await MailService.enqueue(db, g.address, "email_changed", a)
-            backup = await db.get(RecoveryEmail, a.id)
+            backup = await accounts.recovery_email(db, a.id)
             if backup:
                 await MailService.enqueue(db, backup.address, "email_changed", a)
             db.add(Audit(owner=a.id, target=a.id, event="email.changed"))

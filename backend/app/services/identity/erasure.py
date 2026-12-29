@@ -30,6 +30,7 @@ from app.db.models import (
     Session,
     Task,
 )
+from app.db.repositories import accounts
 from app.db.repositories.storage import lock
 from app.domain.exceptions import Fault
 from app.services.storage.objects import LOCAL, unlink_last
@@ -69,7 +70,7 @@ async def remove_file(rt: Runtime, db, item: Resource):
 
 async def remove_records(db, account: Account):
     owner = account.id
-    primary = await db.get(Email, owner)
+    primary = await accounts.email(db, owner)
     if primary:
         # Retire unfinished enrollments for the same address without touching other users.
         ids = select(PendingSignup.id).where(
@@ -98,7 +99,7 @@ async def remove_records(db, account: Account):
 
 async def advance(rt: Runtime, owner: UUID):
     async with rt.db.begin() as db:
-        account = await db.get(Account, owner, with_for_update=True)
+        account = await accounts.get_account(db, owner, lock=True)
         row = await db.get(AccountDeletion, owner, with_for_update=True)
         now = datetime.now(UTC)
         if (

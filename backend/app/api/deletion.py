@@ -1,25 +1,19 @@
 from fastapi import APIRouter, Request, Response
 
-from app.api.auth import clear, login_query, source
+import app.services.identity.deletion_access as use_cases
+from app.api.cookies import clear, source
 from app.auth import User, throttle
 from app.core.dependencies import RT
-from app.db.models import Account
 from app.schemas.identity.auth import Login
 from app.schemas.identity.deletion import Confirm
-from app.services.identity.credentials import verify_secret
-from app.services.identity.deletion import cancel_locked, last_admin, schedule
-from app.services.identity.sessions import digest, unauthorized
+from app.services.identity.deletion import schedule
 
 router = APIRouter(tags=["account"])
 
 
 @router.get("/me/deletion")
 async def consequences(rt: RT, user: User):
-    async with rt.db() as db:
-        account = await db.get(Account, user.id)
-        if not account:
-            raise unauthorized()
-        return {"days": rt.cfg.deletion_days, "last_admin": await last_admin(db, account)}
+    return await use_cases.consequences(rt, user)
 
 
 @router.post("/me/deletion", status_code=202)
@@ -32,19 +26,4 @@ async def request_deletion(body: Confirm, rt: RT, user: User, response: Response
 
 @router.post("/auth/deletion/cancel", status_code=204)
 async def cancel_deletion(body: Login, rt: RT, request: Request):
-    await throttle(rt, "cancel:" + source(request), 10, 300)
-    key, query = login_query(body)
-    await throttle(rt, "cancel-login:" + digest(key), 5, 300)
-    async with rt.db() as db:
-        snapshot = await db.scalar(query)
-    if not await verify_secret(snapshot, body.password.get_secret_value()) or not snapshot:
-        raise unauthorized()
-    async with rt.db.begin() as db:
-        account = await db.get(Account, snapshot.id, with_for_update=True)
-        if (
-            not account
-            or account.security_version != snapshot.security_version
-            or account.password_hash != snapshot.password_hash
-        ):
-            raise unauthorized()
-        await cancel_locked(db, account)
+    return await use_cases.cancel_deletion(body, rt, source(request))

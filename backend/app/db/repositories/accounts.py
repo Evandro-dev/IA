@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Account, Email, Profile, RecoveryEmail
@@ -37,3 +37,12 @@ async def recovery_email(db: AsyncSession, owner: UUID, *, lock: bool = False):
 
 async def email_owner(db: AsyncSession, key: str):
     return await db.scalar(select(Email.account_id).where(Email.comparison_key == key))
+
+
+async def by_login(db: AsyncSession, key: str):
+    query = select(Account)
+    if "@" in key:
+        query = query.join(Email).where(Email.comparison_key == key)
+    else:
+        query = query.where(func.lower(Account.username) == key)
+    return await db.scalar(query)

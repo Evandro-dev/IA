@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Response
 
 import app.services.identity.devices as use_cases
-from app.api.auth import clear
+from app.api.cookies import clear
 from app.auth import User
 from app.core.dependencies import RT
 

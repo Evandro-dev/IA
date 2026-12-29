@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.runtime import Runtime
 from app.db.models import Account, Audit, Email, ExternalIdentity, Session
+from app.db.repositories import accounts
 from app.domain.exceptions import Fault, missing
 from app.domain.identity import address
 from app.infra.oidc import Provider
@@ -83,7 +84,7 @@ async def login(rt: Runtime, p: Provider, subject: str, agent: str):
         owner = await db.scalar(query.with_only_columns(ExternalIdentity.account_id))
         if not owner:
             return None
-        a = await db.get(Account, owner, with_for_update=True)
+        a = await accounts.get_account(db, owner, lock=True)
         ext = await db.scalar(query.with_for_update())
         if not a or not ext or ext.account_id != a.id or a.status != "active":
             raise unauthorized()
