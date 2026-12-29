@@ -8,10 +8,10 @@ import time
 from uuid import uuid4
 
 import httpx2
-from app.services.identity.credentials import hasher
 from app.core.config import settings
 from app.db.models import Account
 from app.entrypoints.main import create_app
+from app.services.identity.credentials import hasher
 
 
 async def main():

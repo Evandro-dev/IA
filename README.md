@@ -48,13 +48,15 @@ npm.cmd run build
 Set-Location ..
 ```
 
+Use `backend/.venv` como interpretador na IDE. O comando `uv sync --directory backend --locked` instala a aplicação e as ferramentas de desenvolvimento a partir de `backend/pyproject.toml` e `backend/uv.lock`. O Docker usa a [exportação de produção com hashes](backend/README.md#comandos-de-qualidade).
+
 O iniciador Windows procura [PostgreSQL 19.0 portátil da EDB](https://www.enterprisedb.com/download-postgresql-binaries) em `.tools/pgsql/bin` e a [compilação comunitária Redis 8.12.2 MSYS2](https://github.com/redis-windows/redis-windows/releases) em `.tools/Redis-8.12.2-Windows-x64-msys2`. Use esses binários apenas no desenvolvimento local. As portas são 55543 e 56580. Para usar servidores próprios, siga [as instruções da API](backend/README.md). O Docker usa a imagem oficial do Redis.
 
 ## Docker Compose
 
 Nesta estação, [o login com HTTPS](https://localhost:8443/login) usa a sobreposição `ops/compose.social.yaml`. A página na porta 8000 redireciona para o HTTPS. Para recriar a instalação mantendo o login social, siga o [perfil HTTPS](backend/README.md#operação-do-perfil-local-com-https). O exemplo abaixo inicia o perfil HTTP básico em instalações sem certificado.
 
-Requer engine Linux funcional. O arquivo da raiz `.env` não participa da aplicação. Forneça o arquivo de exemplo explicitamente ao Compose para impedir leitura automática desse arquivo antigo.
+Requer engine Linux funcional. Passe `backend/.env.example` explicitamente ao Compose e mantenha as credenciais em `.secrets`. Para executar a API de forma independente, use [backend/.env](backend/README.md#configuração-independente). A raiz do repositório dispensa um arquivo `.env`.
 
 ```powershell
 py ops/provision.py

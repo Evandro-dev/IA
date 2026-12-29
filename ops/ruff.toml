@@ -1,1 +1,3 @@
 extend = "../backend/pyproject.toml"
+# Os comandos executados com o Python de bootstrap também suportam o 3.13.
+target-version = "py313"

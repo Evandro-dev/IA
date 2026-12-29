@@ -1,6 +1,6 @@
 # API, worker e persistência
 
-Pacote `app` em Python 3.15.3. Execute nesta pasta. Prepare o ambiente com `uv sync --locked`. Os requirements são exportações com hashes para pip e Docker. O arquivo na raiz inclui o de produção. O antigo ambiente virtual da raiz não é usado.
+Pacote `app` em Python 3.15.3. Execute nesta pasta. `uv sync --locked` prepara `backend/.venv` com todas as dependências do grupo `dev` e da aplicação. O Docker instala a exportação de produção `backend/requirements.txt` com verificação de hashes.
 
 ## Autenticação e navegação
 
@@ -102,11 +102,12 @@ uv run --locked pip-audit --local
 uv run --locked alembic check
 ```
 
-Para formatar, use `uv run --locked ruff format`. Para atualizar, edite pyproject, execute `uv lock --upgrade`, valide e regenere os arquivos.
+Para formatar, use `uv run --locked ruff format`. Ao alterar dependências, edite `pyproject.toml`, execute `uv lock`, sincronize o ambiente e regenere a exportação de produção. O teste compara as versões, os marcadores e os hashes do Docker com a resolução local, sem consultar a rede.
 
 ```powershell
+uv sync --locked
 uv export --locked --no-dev --no-emit-project --output-file requirements.txt
-uv export --locked --no-emit-project --output-file requirements-dev.txt
+uv run --locked pytest -q tests/test_dependencies.py
 ```
 
 ### Integração e navegador
