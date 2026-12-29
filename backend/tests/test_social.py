@@ -30,7 +30,7 @@ class SocialTests(PlatformFixture):
         self.mail = {}
         self.enterContext(
             patch(
-                "app.infra.mail.deliver",
+                "app.infra.mail.smtp.deliver",
                 side_effect=lambda cfg, email, purpose, token: self.mail.update(
                     {(email, purpose): token}
                 ),

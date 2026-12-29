@@ -11,8 +11,8 @@ from app.db.repositories.ownership import idle, owned
 from app.domain.exceptions import Fault, missing
 from app.schemas.common import Title
 from app.schemas.workspace.files import FileView
-from app.services.records import enqueue_cleanup
 from app.services.storage.transfers import prepare
+from app.services.workspace.records import enqueue_cleanup
 
 
 async def lookup(rt: Runtime, user: Principal, key: UUID) -> Resource:

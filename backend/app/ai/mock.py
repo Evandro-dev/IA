@@ -1,17 +1,17 @@
 """Deterministic offline provider for development. No SDK or HTTP client."""
 
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from typing import Any
 
-from app.db.models import Resource
+from app.domain.context import Context
 from app.domain.exceptions import Fault
+from app.domain.references import RemoteFile
 from app.schemas.ai.responses import Turn
-from app.services.context import Context
 
 
 async def simulated_events(
-    body: Turn, context: Context, files: list[Resource]
+    body: Turn, context: Context, files: Sequence[RemoteFile]
 ) -> AsyncGenerator[dict[str, Any]]:
     command = body.text.split(maxsplit=1)[0].casefold() if body.text else ""
     yield {"type": "mock.processing"}

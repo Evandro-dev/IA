@@ -9,8 +9,8 @@ from app.ai.files import download
 from app.api.streaming import ManagedStream
 from app.core.dependencies import RT, User
 from app.core.rate_limit import throttle
-from app.db.repositories import storage_report
 from app.domain.exceptions import Fault
+from app.domain.storage import Category
 from app.schemas.workspace.files import FileView
 from app.schemas.workspace.retention import Keep
 from app.services.storage import objects as storage
@@ -90,7 +90,5 @@ async def keep(rt: RT, user: User, id: UUID, body: Keep) -> FileView:
 
 
 @router.get("/storage/usage")
-async def report(
-    rt: RT, user: User, offset: int = 0, category: storage_report.Category | None = None
-):
+async def report(rt: RT, user: User, offset: int = 0, category: Category | None = None):
     return await use_cases.report(rt, user, offset, category)

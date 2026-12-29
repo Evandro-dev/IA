@@ -8,7 +8,7 @@ from app.api.streaming import ManagedStream
 from app.core.dependencies import RT, User
 from app.core.rate_limit import throttle
 from app.schemas.ai.responses import FirstTurn, Turn
-from app.services.stream import start_stream
+from app.services.ai.stream import start_stream
 
 router = APIRouter(tags=["ai"])
 

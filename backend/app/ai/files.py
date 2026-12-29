@@ -6,9 +6,9 @@ from contextlib import suppress
 
 from openai import AsyncOpenAI, NotFoundError, OpenAIError
 
-from app.db.models import Resource
 from app.domain.exceptions import Fault
-from app.domain.uploads import IncomingFile
+from app.domain.references import RemoteFile
+from app.domain.uploads import FileReader
 
 PART = 8 * 1024**2
 TTL = 86400
@@ -18,7 +18,7 @@ async def create_thread(client: AsyncOpenAI) -> str:
     return (await client.conversations.create()).id
 
 
-async def inspect_text(file: IncomingFile):
+async def inspect_text(file: FileReader):
     decoder = getincrementaldecoder("utf-8")()
     tail = b""
     try:
@@ -39,7 +39,7 @@ async def inspect_text(file: IncomingFile):
         await file.seek(0)
 
 
-async def upload(client: AsyncOpenAI, file: IncomingFile, name: str, mime: str, size: int) -> str:
+async def upload(client: AsyncOpenAI, file: FileReader, name: str, mime: str, size: int) -> str:
     if size <= PART:
         result = await client.files.create(
             file=(name, await file.read(), mime),
@@ -71,7 +71,7 @@ async def upload(client: AsyncOpenAI, file: IncomingFile, name: str, mime: str, 
                 await asyncio.shield(client.uploads.cancel(request.id))
 
 
-async def download(client: AsyncOpenAI, file: Resource) -> AsyncGenerator[bytes]:
+async def download(client: AsyncOpenAI, file: RemoteFile) -> AsyncGenerator[bytes]:
     if file.kind == "image" and file.parent:
         import base64
 
@@ -92,7 +92,7 @@ async def download(client: AsyncOpenAI, file: Resource) -> AsyncGenerator[bytes]
             yield chunk
 
 
-async def delete_remote(client: AsyncOpenAI, item: Resource):
+async def delete_remote(client: AsyncOpenAI, item: RemoteFile):
     try:
         match item.kind:
             case "image":

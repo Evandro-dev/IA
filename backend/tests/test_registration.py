@@ -8,7 +8,7 @@ from sqlalchemy import select, update
 from app.db.models import Acceptance, Challenge, Email, Outbox
 from app.services.identity.registration import VERSION
 from app.services.identity.sessions import digest
-from app.services.mail_delivery import send_next
+from app.services.mail.delivery import send_next
 from tests.test_platform import PlatformFixture
 
 
@@ -20,7 +20,7 @@ class RegistrationTests(PlatformFixture):
         self.mail = {}
         self.enterContext(
             patch(
-                "app.infra.mail.deliver",
+                "app.infra.mail.smtp.deliver",
                 side_effect=lambda cfg, email, purpose, token: self.mail.update(
                     {(email, purpose): token}
                 ),
@@ -101,7 +101,7 @@ class RegistrationTests(PlatformFixture):
 
     async def test_mail_failure_isolated_from_login(self):
         await self.apply()
-        with patch("app.infra.mail.deliver", side_effect=OSError("unavailable")):
+        with patch("app.infra.mail.smtp.deliver", side_effect=OSError("unavailable")):
             for _ in range(40):
                 if not await send_next(self.rt):
                     break

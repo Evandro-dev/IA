@@ -7,8 +7,8 @@ import httpx2 as http
 
 from app.core.runtime import Runtime
 from app.db.models import Outbox
-from app.infra import mail
-from app.infra.mail_simulation import Delivery, Simulation
+from app.infra.mail import smtp as mail
+from app.infra.mail.simulation import Delivery, Simulation
 
 
 def circuit(provider: str):
@@ -18,7 +18,7 @@ def circuit(provider: str):
 async def dispatch(rt: Runtime, job: Outbox, token: str | None, simulation: Simulation | None):
     try:
         if simulation:
-            return await simulation.dispatch(rt.cfg, job, token)
+            return await simulation.dispatch(rt.cfg, job.id, job.address, job.purpose, token)
         await asyncio.to_thread(mail.deliver, rt.cfg, job.address, job.purpose, token)
         return Delivery("accepted")
     except smtplib.SMTPAuthenticationError:

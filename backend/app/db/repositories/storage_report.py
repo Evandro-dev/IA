@@ -1,6 +1,5 @@
 """Summarize physical storage separately from user-visible references."""
 
-from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import case, func, select
@@ -9,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import Resource
 from app.db.repositories.ownership import visible_resources
 from app.db.repositories.storage import available_local
+from app.domain.storage import Category
 
-Category = Literal["files", "images"]
 PAGE = 50
 
 

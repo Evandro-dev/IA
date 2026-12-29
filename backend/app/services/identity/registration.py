@@ -5,7 +5,7 @@ from app.core.runtime import Runtime
 from app.db.models import Acceptance, Account, Audit, Challenge, Email, Profile
 from app.db.repositories import accounts, sessions
 from app.schemas.identity.base import NewPassword, ProfileInput
-from app.services.mail_service import MailService
+from app.services.mail.service import MailService
 
 from .challenges import grant, invalid, notify
 from .credentials import encode

@@ -5,7 +5,7 @@ import ssl
 from email.message import EmailMessage
 
 from app.core.config import Settings
-from app.services.mail_templates import render
+from app.domain.mail import render
 
 
 def deliver(cfg: Settings, address: str, purpose: str, token: str | None):

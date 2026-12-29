@@ -23,8 +23,8 @@ from app.domain.files import validate_header
 from app.main import create_app
 from app.schemas.ai.responses import Turn
 from app.schemas.identity.auth import Identity
+from app.services.ai.stream import start_stream
 from app.services.identity.credentials import hasher
-from app.services.stream import start_stream
 from app.worker import claim, process
 
 ORIGIN = "http://localhost:5173"

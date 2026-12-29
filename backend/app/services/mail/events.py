@@ -12,8 +12,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.core.runtime import Runtime
 from app.db.models import Attempt, MailEvent, Outbox
 from app.schemas.identity.base import Strict
-
-from .mail_dispatch import circuit
+from app.services.mail.dispatch import circuit
 
 
 class Event(Strict):

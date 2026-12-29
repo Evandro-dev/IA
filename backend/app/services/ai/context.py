@@ -1,6 +1,5 @@
 """Bounded extractive context. No generated instructions or paid summarization."""
 
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -10,23 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.catalog import MODES
 from app.core.config import Settings
 from app.db.models import Conversation, Message, Project, Resource, Run, Summary
+from app.domain.context import Context
 from app.schemas.ai.responses import Turn
-from app.services.memory import retrieve
+from app.services.workspace.memory import retrieve
 
 VERSION = 2
 RECENT = 16
-
-
-@dataclass(frozen=True)
-class Context:
-    messages: list[tuple[Literal["user", "assistant"], str]]
-    notes: str
-    summary: str
-    budget: int
-
-    @property
-    def policy(self):
-        return "\n".join(m[:512] for _, m in self.messages[-4:])
 
 
 def clip(value: str, limit: int):

@@ -7,7 +7,7 @@ from app.db.models import Audit, RecoveryEmail
 from app.db.repositories import accounts, sessions
 from app.domain.exceptions import Fault
 from app.domain.identity import address
-from app.services.mail_service import MailService
+from app.services.mail.service import MailService
 
 from .challenges import grant, invalid
 from .limits import allowed

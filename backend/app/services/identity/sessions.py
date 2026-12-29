@@ -12,7 +12,7 @@ from app.db.repositories import accounts
 from app.db.repositories.sessions import lock_active
 from app.domain.exceptions import Fault
 from app.schemas.identity.auth import Identity
-from app.services.mail_service import MailService
+from app.services.mail.service import MailService
 
 
 def digest(value: str):

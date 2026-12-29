@@ -12,7 +12,7 @@ from sqlalchemy import func, select, update
 
 from app.core.config import Settings
 from app.db.models import Account, Message, Resource, Run, Session, Summary, Task
-from app.services.context import clip
+from app.services.ai.context import clip
 from app.services.storage.objects import path_of
 from app.worker import claim, maintain, process
 from tests.test_platform import PlatformFixture
@@ -467,7 +467,7 @@ class Continuity(PlatformFixture):
         from app.core.principal import Principal
         from app.schemas.ai.responses import FirstTurn
         from app.schemas.identity.auth import Identity
-        from app.services.stream import start_stream
+        from app.services.ai.stream import start_stream
 
         async with self.rt.db() as db:
             session = await db.scalar(select(Session.id).where(Session.owner == self.account.id))

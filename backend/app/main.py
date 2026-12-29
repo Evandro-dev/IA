@@ -31,7 +31,7 @@ from app.core.config import Settings, settings
 from app.core.dependencies import RT, require_admin
 from app.core.runtime import resources
 from app.db.models import Run, Task
-from app.services.mail_events import metrics as mail_metrics
+from app.services.mail.events import metrics as mail_metrics
 
 
 def create_app(cfg: Settings = settings):

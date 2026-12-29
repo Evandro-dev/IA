@@ -10,8 +10,8 @@ from app.core.runtime import Runtime
 from app.db.models import Account, Challenge, Outbox
 from app.db.repositories import accounts
 from app.domain.exceptions import Fault
-from app.services.mail_service import MailService
-from app.services.mail_templates import ALIASES, LINKS, NOTICES
+from app.domain.mail import ALIASES, LINKS, NOTICES
+from app.services.mail.service import MailService
 
 from .sessions import digest
 

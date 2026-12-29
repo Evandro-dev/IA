@@ -6,11 +6,10 @@ from sqlalchemy import delete, func, select, update
 from app.core.runtime import Runtime
 from app.db.models import Attempt, Challenge, Outbox, PendingSignup
 from app.domain.exceptions import Fault
-from app.infra.mail_simulation import Simulation
+from app.domain.mail import VERSION
+from app.infra.mail.simulation import Simulation
 from app.services.identity.challenges import issue
-
-from .mail_dispatch import circuit, dispatch
-from .mail_templates import VERSION
+from app.services.mail.dispatch import circuit, dispatch
 
 WAITING = ("queued", "retry_scheduled")
 STALE = timedelta(minutes=3)

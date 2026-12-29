@@ -5,8 +5,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Account, Outbox
-
-from .mail_templates import ALIASES, LINKS, NOTICES, VERSION
+from app.domain.mail import ALIASES, LINKS, NOTICES, VERSION
 
 
 class MailService:

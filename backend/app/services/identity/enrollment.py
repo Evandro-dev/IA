@@ -12,7 +12,7 @@ from app.domain.exceptions import Fault
 from app.domain.identity import address
 from app.schemas.identity.base import ProfileInput
 from app.schemas.identity.enrollment import Application
-from app.services.mail_service import MailService
+from app.services.mail.service import MailService
 
 from .challenges import grant, invalid
 from .credentials import encode, validate

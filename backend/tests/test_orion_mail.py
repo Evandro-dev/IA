@@ -12,12 +12,12 @@ from sqlalchemy import select, update
 
 from app.core.config import Settings
 from app.db.models import Attempt, Outbox
-from app.infra.mail_simulation import Simulation
-from app.services.mail_delivery import send_next, sweep_mail
-from app.services.mail_dispatch import circuit
-from app.services.mail_events import metrics, receive_simulated
-from app.services.mail_service import MailService
-from app.services.mail_templates import LINKS, NOTICES, render
+from app.domain.mail import LINKS, NOTICES, render
+from app.infra.mail.simulation import Simulation
+from app.services.mail.delivery import send_next, sweep_mail
+from app.services.mail.dispatch import circuit
+from app.services.mail.events import metrics, receive_simulated
+from app.services.mail.service import MailService
 from tests.test_platform import PlatformFixture
 
 

@@ -4,12 +4,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Literal
+from uuid import UUID
 
 import httpx2 as http
 
 from app.core.config import Settings
-from app.db.models import Outbox
-from app.services.mail_templates import render
+from app.domain.mail import render
 
 
 @dataclass(frozen=True)
@@ -34,22 +34,24 @@ class Simulation:
     provider: Literal["resend", "brevo"]
     transport: http.MockTransport
 
-    async def dispatch(self, cfg: Settings, job: Outbox, token: str | None):
+    async def dispatch(
+        self, cfg: Settings, job_id: UUID, address: str, purpose: str, token: str | None
+    ):
         if (
             cfg.work_mode != "test"
             or cfg.mail_backend != "test"
             or not isinstance(self.transport, http.MockTransport)
         ):
             raise ValueError("Simulação de correio exclusiva de testes isolados.")
-        msg = render(cfg.public_origin, job.purpose, token)
+        msg = render(cfg.public_origin, purpose, token)
         headers = {}
         sender = "test@example.org"
         if self.provider == "resend":
-            headers["Idempotency-Key"] = str(job.id)
+            headers["Idempotency-Key"] = str(job_id)
             url = "https://resend.invalid/emails"
             body = {
                 "from": sender,
-                "to": [job.address],
+                "to": [address],
                 "subject": msg.subject,
                 "text": msg.text,
                 "html": msg.html,
@@ -58,7 +60,7 @@ class Simulation:
             url = "https://brevo.invalid/v3/smtp/email"
             body = {
                 "sender": {"email": sender},
-                "to": [{"email": job.address}],
+                "to": [{"email": address}],
                 "subject": msg.subject,
                 "textContent": msg.text,
                 "htmlContent": msg.html,

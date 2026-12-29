@@ -9,7 +9,7 @@ from app.db.repositories.accounts import require_account
 from app.db.repositories.audit import notice
 from app.domain.exceptions import Fault
 from app.schemas.workspace.memory import Note
-from app.services.memory import scope
+from app.services.workspace.memory import scope
 
 
 async def notes(

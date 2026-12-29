@@ -4,8 +4,8 @@ import asyncio
 from contextlib import aclosing
 from datetime import UTC, datetime, timedelta
 
+from anyio import AsyncFile
 from sqlalchemy import select
-from starlette.datastructures import UploadFile
 
 from app.ai.files import TTL, download, inspect_text, upload
 from app.core.runtime import Runtime
@@ -30,7 +30,7 @@ async def prepare(rt: Runtime, files: list[Resource]):
         handle = await asyncio.to_thread(path.open, "rb")
         try:
             # Recheck even trusted digests. The library may contain generated artifacts.
-            file = UploadFile(handle, size=row.size, filename=row.name)
+            file = AsyncFile(handle)
             mime = validate_header(row.name, row.mime, await file.read(8192))
             await file.seek(0)
             if mime == "text/plain":

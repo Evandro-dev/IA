@@ -15,7 +15,7 @@ from app.schemas.identity.email import Change, Confirm
 from app.services.identity.challenges import grant, invalid
 from app.services.identity.limits import allowed
 from app.services.identity.sessions import digest, locked, require_recent
-from app.services.mail_service import MailService
+from app.services.mail.service import MailService
 
 
 def validate_intent(intent: Challenge | None, proof: Challenge, target: str, *, authorized: bool):

@@ -1,18 +1,18 @@
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from typing import Any
 
 from openai import APIStatusError, APITimeoutError, AsyncOpenAI, omit
 from openai.types.responses import ResponseInputContentParam, ResponseInputParam, ToolParam
 
 from app.core.config import Settings
-from app.db.models import Conversation, Resource
+from app.domain.context import Context
 from app.domain.exceptions import Fault
+from app.domain.references import RemoteConversation, RemoteFile
 from app.policies import decide_code_interpreter_policy, decide_web_search_policy
 from app.policies.ci import normalize_code_interpreter_policy
 from app.policies.search import normalize_web_search_policy
 from app.schemas.ai.responses import Turn
-from app.services.context import Context
 
 from .catalog import MODES
 
@@ -57,7 +57,7 @@ def check_tools(cfg: Settings, body: Turn, admin: bool):
 
 
 def select_tools(
-    cfg: Settings, body: Turn, chat: Conversation, files: list[Resource], context: str
+    cfg: Settings, body: Turn, chat: RemoteConversation, files: Sequence[RemoteFile], context: str
 ) -> list[ToolParam]:
     tools: list[ToolParam] = []
     if body.web:
@@ -116,8 +116,8 @@ async def events(
     client: AsyncOpenAI,
     cfg: Settings,
     body: Turn,
-    chat: Conversation,
-    files: list[Resource],
+    chat: RemoteConversation,
+    files: Sequence[RemoteFile],
     context: Context,
     *,
     continuing: bool = False,

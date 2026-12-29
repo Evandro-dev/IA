@@ -15,10 +15,10 @@ from app.db.repositories.audit import notice
 from app.db.repositories.ownership import idle, owned
 from app.domain.exceptions import Fault, missing
 from app.schemas.ai.responses import FirstTurn, Turn
-from app.services.context import build
+from app.services.ai.context import build
 from app.services.identity.sessions import locked
-from app.services.records import purge
 from app.services.storage.objects import expired, local_file, sample
+from app.services.workspace.records import purge
 
 
 async def reserve_call(rt: Runtime, user: Principal):

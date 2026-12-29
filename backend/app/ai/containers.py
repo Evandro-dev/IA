@@ -4,8 +4,8 @@ from pathlib import PurePosixPath
 
 from openai import AsyncOpenAI
 
-from app.db.models import Resource
 from app.domain.exceptions import Fault
+from app.domain.references import RemoteFile
 
 
 async def create(client: AsyncOpenAI, title: str):
@@ -18,12 +18,12 @@ async def create(client: AsyncOpenAI, title: str):
     return result.id
 
 
-async def attach(client: AsyncOpenAI, container: Resource, file: Resource):
+async def attach(client: AsyncOpenAI, container: RemoteFile, file: RemoteFile):
     result = await client.containers.files.create(container.remote, file_id=file.remote)
     return result.id
 
 
-async def discover(client: AsyncOpenAI, container: Resource):
+async def discover(client: AsyncOpenAI, container: RemoteFile):
     async for entry in client.containers.files.list(container.remote, limit=100):
         if entry.container_id != container.remote:
             raise Fault(502, "container", "Referência externa rejeitada.")

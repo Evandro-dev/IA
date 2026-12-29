@@ -16,12 +16,13 @@ from app.db.repositories.ownership import idle, owned
 from app.db.repositories.storage import lock
 from app.domain.exceptions import Fault, missing
 from app.domain.files import validate_header
+from app.domain.storage import Category
 from app.domain.uploads import IncomingFile
 from app.schemas.workspace.files import FileView
 from app.schemas.workspace.retention import Keep
 from app.services.identity.sessions import locked
-from app.services.records import enqueue_cleanup
 from app.services.storage import objects as storage
+from app.services.workspace.records import enqueue_cleanup
 
 
 async def store(file: IncomingFile, user: Principal, rt: Runtime) -> FileView:
@@ -136,9 +137,7 @@ async def keep(rt: Runtime, user: Principal, id: UUID, body: Keep) -> FileView:
         return FileView.model_validate(row)
 
 
-async def report(
-    rt: Runtime, user: Principal, offset: int = 0, category: storage_report.Category | None = None
-):
+async def report(rt: Runtime, user: Principal, offset: int = 0, category: Category | None = None):
     if not 0 <= offset <= 1000000:
         raise Fault(422, "page", "Página inválida.")
     async with rt.db() as db:

@@ -23,10 +23,10 @@ from app.policies import (
     run_policy_evaluation,
 )
 from app.services.identity.erasure import erase_next
-from app.services.mail_delivery import send_next, sweep_mail
-from app.services.records import enqueue_cleanup, purge
+from app.services.mail.delivery import send_next, sweep_mail
 from app.services.storage.objects import LOCAL, reconcile, unlink_last
 from app.services.storage.transfers import capture
+from app.services.workspace.records import enqueue_cleanup, purge
 
 
 async def maintain(rt: Runtime):

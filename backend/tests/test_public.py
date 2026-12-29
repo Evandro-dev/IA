@@ -10,7 +10,7 @@ from app.db.models import Account, Email, Outbox, PendingSignup
 from app.services.identity.limits import MINIMUM_SECONDS
 from app.services.identity.registration import VERSION
 from app.services.identity.sessions import digest
-from app.services.mail_delivery import send_next
+from app.services.mail.delivery import send_next
 from tests.test_platform import PlatformFixture
 
 
@@ -30,7 +30,7 @@ class PublicEnrollment(PlatformFixture):
         self.mail = {}
         self.enterContext(
             patch(
-                "app.infra.mail.deliver",
+                "app.infra.mail.smtp.deliver",
                 side_effect=lambda cfg, email, purpose, token: self.mail.update(
                     {(email, purpose): token}
                 ),

@@ -11,8 +11,8 @@ from app.db.repositories.audit import notice
 from app.db.repositories.ownership import owned
 from app.schemas.common import Item
 from app.schemas.workspace.conversations import ChatView, EditChat, MessageView, NewConversation
-from app.services.memory import invalidate
-from app.services.records import purge
+from app.services.workspace.memory import invalidate
+from app.services.workspace.records import purge
 
 
 def view(chat: Conversation, state: str | None = None):
