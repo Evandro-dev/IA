@@ -11,6 +11,8 @@ export function ChatPane({
   error,
   mode,
   reset,
+  capabilitiesError,
+  reloadCapabilities,
 }: {
   chat: ReturnType<typeof useChat>;
   session: Session | null;
@@ -18,8 +20,10 @@ export function ChatPane({
   error: string;
   mode: ModeControl;
   reset: () => void;
+  capabilitiesError: string;
+  reloadCapabilities: () => void;
 }) {
-  const empty = !chat.rows.length && !chat.live;
+  const empty = !chat.rows.length && !chat.busy;
   return (
     <>
       {!empty && (
@@ -37,7 +41,7 @@ export function ChatPane({
           (empty ? 'flex min-h-0 flex-1 flex-col justify-center overflow-y-auto sm:pb-[10vh]' : '')
         }
       >
-        {empty && (
+        {empty && !chat.loading && !chat.invalid && (
           <h1
             id="main-title"
             className="mb-7 text-center text-2xl font-semibold tracking-tight sm:text-3xl"
@@ -48,6 +52,14 @@ export function ChatPane({
         {(chat.error || error || mode.error) && (
           <p role="alert" className="mb-3 text-center text-sm text-danger">
             {chat.error || error || mode.error}
+          </p>
+        )}
+        {capabilitiesError && (
+          <p role="alert" className="mb-3 text-center text-sm text-danger">
+            {capabilitiesError}{' '}
+            <button className="underline" type="button" onClick={reloadCapabilities}>
+              Recarregar recursos do chat
+            </button>
           </p>
         )}
         {chat.loading && (
@@ -61,12 +73,21 @@ export function ChatPane({
           </p>
         )}
         {chat.invalid ? (
-          <button className="mx-auto underline" onClick={reset}>
-            Iniciar novo chat
-          </button>
+          <div className="flex flex-wrap justify-center gap-4">
+            {chat.retryHistory && (
+              <button className="underline" onClick={chat.retryHistory}>
+                Recarregar conversa
+              </button>
+            )}
+            <button className="underline" onClick={reset}>
+              Iniciar novo chat
+            </button>
+          </div>
         ) : (
           <Composer
             key={chat.draft}
+            caps={caps}
+            waiting={!!session && (chat.loading || chat.current?.state === 'running' || !caps)}
             reuse={chat.reuse}
             unselect={chat.unselect}
             busy={chat.busy}

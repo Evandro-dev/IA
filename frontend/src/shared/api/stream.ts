@@ -2,6 +2,17 @@ import { z } from 'zod';
 import { EventSourceParserStream } from 'eventsource-parser/stream';
 import { base, headers, errorMessage } from './http';
 import { details, ready } from './contracts/chat';
+
+const deltaEvent = z.object({ text: z.string() });
+const activityEvent = z.object({ type: z.string() });
+
+function parseEvent(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    throw new Error('O servidor enviou uma resposta incompleta. Confira o histórico da conversa.');
+  }
+}
 export async function consume(
   body: ReadableStream<Uint8Array<ArrayBuffer>>,
   delta: (text: string) => void,
@@ -14,16 +25,16 @@ export async function consume(
       new EventSourceParserStream({ onError: 'terminate', maxBufferSize: 4 * 1024 * 1024 }),
     );
   for await (const event of events) {
-    const data: unknown = JSON.parse(event.data);
+    const data = parseEvent(event.data);
     switch (event.event) {
       case 'ready':
         started?.(ready.parse(data));
         break;
       case 'delta':
-        delta(z.object({ text: z.string() }).parse(data).text);
+        delta(deltaEvent.parse(data).text);
         break;
       case 'activity':
-        activity(z.object({ type: z.string() }).parse(data).type);
+        activity(activityEvent.parse(data).type);
         break;
       case 'recovery':
         activity(errorMessage(data));
@@ -47,12 +58,19 @@ export async function stream(
 ) {
   const response = await fetch(base + '/conversations/' + (id ? id + '/' : '') + 'responses', {
     method: 'POST',
+    mode: 'same-origin',
+    redirect: 'error',
     headers: { ...headers(csrf), 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
     signal,
   });
   if (response.status === 401) window.dispatchEvent(new Event('ia-session-check'));
-  if (!response.ok) throw new Error(errorMessage(await response.json()));
-  if (!response.body) throw new Error('Fluxo indisponível.');
+  if (!response.ok) throw new Error(errorMessage(await response.json().catch(() => null)));
+  if (
+    !response.body ||
+    response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !==
+      'text/event-stream'
+  )
+    throw new Error('Fluxo indisponível.');
   return consume(response.body, delta, activity, started);
 }

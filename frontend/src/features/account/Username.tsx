@@ -2,6 +2,8 @@ import { useEffect, useState, type SubmitEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Pencil } from 'lucide-react';
 import axios from 'axios';
+import { z } from 'zod';
+import { readSessionJson, removeSessionValue, writeSessionJson } from '@shared/storage';
 import { change, explain, identity } from '@shared/api';
 import { Dialog, field, icon, primary } from '@shared/Dialog';
 import { Password } from '../auth/Fields';
@@ -20,15 +22,17 @@ export function Username({ session, update }: Pick<AccountProps, 'session' | 'up
   const { hash } = useLocation();
   const go = useNavigate();
   const social = session.has_password === false;
-  const draft = 'orion:username:' + session.id;
+  const draft = 'orion:username:' + (session.id ?? session.username);
   const verified = social && hash === '#username-verified';
   const [open, edit] = useState(false);
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
   const [saved, done] = useState(false);
-  const [value, type] = useState(() => (verified ? (sessionStorage.getItem(draft) ?? '') : ''));
+  const [value, type] = useState(() =>
+    verified ? readSessionJson(draft, z.string().regex(valid), '') : '',
+  );
   useEffect(() => {
-    sessionStorage.removeItem(draft);
+    removeSessionValue(draft);
   }, [draft]);
   const unchanged = value === session.username.toLowerCase();
   const ready = valid.test(value) && !unchanged;
@@ -49,7 +53,7 @@ export function Username({ session, update }: Pick<AccountProps, 'session' | 'up
     fail('');
     try {
       if (needsProvider) {
-        sessionStorage.setItem(draft, value);
+        writeSessionJson(draft, value);
         await start(session.method ?? '', session.csrf, 'verify_username');
         return;
       }
@@ -71,7 +75,7 @@ export function Username({ session, update }: Pick<AccountProps, 'session' | 'up
       resetProof();
       done(true);
     } catch (e) {
-      sessionStorage.removeItem(draft);
+      removeSessionValue(draft);
       if (verified && axios.isAxiosError(e) && e.response?.status === 403) {
         edit(true);
         resetProof();

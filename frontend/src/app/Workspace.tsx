@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { History, type HistoryProps } from '@/features/conversations/History';
@@ -24,6 +24,24 @@ interface Props extends AccountProps, HistoryProps {
   chat: ReturnType<typeof useChat>;
   selectedProject?: Item;
   createIn: (p: Item) => void;
+}
+function ProjectMemory({ project, session }: { project: Item; session: AccountProps['session'] }) {
+  const [opened, show] = useState(false);
+  return (
+    <details
+      className="mt-6"
+      onToggle={(event) => {
+        if (event.currentTarget.open) show(true);
+      }}
+    >
+      <summary>Memória do projeto</summary>
+      {opened && (
+        <Suspense fallback={<p role="status">Carregando memória…</p>}>
+          <MemoryPanel session={session} project={project} />
+        </Suspense>
+      )}
+    </details>
+  );
 }
 export function Workspace({
   chat,
@@ -112,22 +130,22 @@ export function Workspace({
                 <button className={primary} onClick={() => createIn(selectedProject)}>
                   Novo chat aqui
                 </button>
-                <details className="mt-6">
-                  <summary>Memória do projeto</summary>
-                  <MemoryPanel
-                    key={selectedProject.id}
-                    session={session}
-                    project={selectedProject}
-                  />
-                </details>
+                <ProjectMemory
+                  key={selectedProject.id}
+                  session={session}
+                  project={selectedProject}
+                />
                 <History {...history} project={selectedProject.id} />
               </>
-            ) : (
-              <p role="status">
-                {project && !history.actions.projects.error
-                  ? 'Buscando projeto…'
-                  : 'Página indisponível.'}
+            ) : project && history.actions.projects.detailError ? (
+              <p role="alert">
+                {history.actions.projects.detailError}{' '}
+                <button className="underline" onClick={history.actions.projects.retry}>
+                  Recarregar projeto
+                </button>
               </p>
+            ) : (
+              <p role="status">{project ? 'Buscando projeto…' : 'Página indisponível.'}</p>
             )}
           </Suspense>
         </div>

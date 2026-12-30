@@ -1,9 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
-import { Menu, SquarePen, Brain } from 'lucide-react';
-import { change, get, capabilities, explain, type Item, type Capabilities } from '@shared/api';
-import { icon, primary, Dialog } from '@shared/Dialog';
+import { ChatHeader } from './ChatHeader';
+import { WorkspaceBoundary } from './ScreenFailure';
+import { Menu } from 'lucide-react';
+import { change, capabilities, explain, type Item } from '@shared/api';
+import { useResource } from '@shared/hooks/useResource';
+import { icon, Dialog } from '@shared/Dialog';
 import { Confirm } from '@shared/Confirm';
 import { useProofVersion, clearProof } from '@/features/auth/proof';
 import { useSession } from '@/features/auth/useSession';
@@ -16,9 +19,7 @@ const ProviderReturn = lazy(() =>
   import('@/features/auth/ProviderReturn').then((m) => ({ default: m.ProviderReturn })),
 );
 const Login = lazy(() => import('./Login').then((m) => ({ default: m.Login })));
-const Workspace = lazy(() =>
-  import('./Workspace').then((m) => ({ default: m.Workspace })),
-);
+const Workspace = lazy(() => import('./Workspace').then((m) => ({ default: m.Workspace })));
 const Sidebar = lazy(() =>
   import('@/features/sidebar/Sidebar').then((m) => ({ default: m.Sidebar })),
 );
@@ -45,8 +46,9 @@ export function App() {
       '#cancel-confirm',
     ].includes(hash);
   const go = useNavigate();
-  const [caps, setCaps] = useState<Capabilities>(),
-    [error, fail] = useState('');
+  const available = useResource(session ? '/capabilities' : null, capabilities);
+  const caps = available.value;
+  const [error, fail] = useState('');
   const [drawer, show] = useState(false),
     [search, find] = useState(false),
     [memory, remember] = useState(false);
@@ -66,7 +68,7 @@ export function App() {
   const projectId = pathId ?? (chat.current ? (chat.current.project_id ?? undefined) : project?.id);
   const projects = useProjects(!!session, projectId);
   const access = ['/register', '/verify', '/forgot-password', '/reset-password'].includes(pathname);
-  const admin = !(
+  const workspace = !(
     pathname === '/' ||
     pathname.startsWith('/c/') ||
     access ||
@@ -81,16 +83,6 @@ export function App() {
     refresh: chat.refresh,
   };
   const history = { actions, visual, revision: chat.revision, selected: chat.current?.id };
-  useEffect(() => {
-    if (!session) return;
-    const c = new AbortController();
-    void get('/capabilities', capabilities, c.signal)
-      .then(setCaps)
-      .catch((e: unknown) => {
-        if (!c.signal.aborted) fail(explain(e));
-      });
-    return () => c.abort();
-  }, [session?.id, session?.username]);
   useEffect(() => {
     if (!session) return;
     const key = (e: KeyboardEvent) => {
@@ -112,7 +104,6 @@ export function App() {
   function exit() {
     chat.logout();
     update(null);
-    setCaps(undefined);
     show(false);
     find(false);
     remember(false);
@@ -135,7 +126,6 @@ export function App() {
     prompt(false);
     if (access || login) void go('/', { replace: true });
   }
-  const name = session?.display_name || 'Minha conta';
   return (
     <main className="flex h-dvh overflow-hidden bg-canvas text-ink">
       {session && (
@@ -162,7 +152,7 @@ export function App() {
             </button>
           </div>
         )}
-        {session && visual.mobile && admin && (
+        {session && visual.mobile && workspace && (
           <button
             className={icon + ' ml-3'}
             aria-label="Conversas e tarefas"
@@ -171,71 +161,42 @@ export function App() {
             <Menu size={20} />
           </button>
         )}
-        <div className={admin && session ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
-          <header className="flex min-h-14 items-center gap-2 px-3 text-sm sm:px-5">
-            {(!session || visual.mobile) && (
-              <>
-                <button
-                  aria-label="Conversas e tarefas"
-                  className={icon}
-                  onClick={() => (session ? show(true) : prompt(true))}
-                >
-                  <Menu size={20} />
-                </button>
-                <button aria-label="Nova conversa" className={icon} onClick={() => reset()}>
-                  <SquarePen size={18} />
-                </button>
-              </>
-            )}
-            {projects.current && !pathId && (
-              <Link
-                className="max-w-36 truncate text-muted"
-                to={'/projects/' + projects.current.id}
-              >
-                {projects.current.title} /
-              </Link>
-            )}
-            <span className="flex-1 truncate font-medium">{chat.current?.title ?? 'IA'}</span>
-            {session ? (
-              <>
-                {visual.mobile && (
-                  <span className="max-w-20 truncate text-xs text-muted">{name}</span>
-                )}
-                <button
-                  aria-label="Memória"
-                  title="Memória"
-                  className={icon}
-                  onClick={() => remember(true)}
-                >
-                  <Brain size={18} />
-                </button>
-              </>
-            ) : (
-              <button
-                disabled={state === 'loading'}
-                className={primary}
-                onClick={() => prompt(true)}
-              >
-                Entrar
-              </button>
-            )}
-          </header>
-          <ChatPane {...{ chat, session, caps, error }} mode={mode} reset={() => reset()} />
+        <div className={workspace && session ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
+          <ChatHeader
+            session={session}
+            project={pathId ? undefined : projects.current}
+            title={chat.current?.title}
+            mobile={visual.mobile}
+            loading={state === 'loading'}
+            openDrawer={() => show(true)}
+            openLogin={() => prompt(true)}
+            openMemory={() => remember(true)}
+            newChat={() => reset()}
+          />
+          <ChatPane
+            {...{ chat, session, caps, error }}
+            mode={mode}
+            reset={() => reset()}
+            capabilitiesError={available.error}
+            reloadCapabilities={available.reload}
+          />
         </div>
-        {admin && session && (
-          <Suspense fallback={<p role="status">Carregando…</p>}>
-            <Workspace
-              {...history}
-              session={session}
-              update={update}
-              exit={exit}
-              chat={chat}
-              mode={mode}
-              selectedProject={projects.current}
-              project={project?.id}
-              createIn={reset}
-            />
-          </Suspense>
+        {workspace && session && (
+          <WorkspaceBoundary pathname={pathname} returnPath={chat.returnPath}>
+            <Suspense fallback={<p role="status">Carregando…</p>}>
+              <Workspace
+                {...history}
+                session={session}
+                update={update}
+                exit={exit}
+                chat={chat}
+                mode={mode}
+                selectedProject={projects.current}
+                project={project?.id}
+                createIn={reset}
+              />
+            </Suspense>
+          </WorkspaceBoundary>
         )}
       </div>
       <Suspense fallback={<p role="status">Carregando acesso…</p>}>

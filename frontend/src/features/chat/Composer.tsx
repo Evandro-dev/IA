@@ -1,64 +1,66 @@
-import { modes, type ModeControl } from '../settings/useResponseMode';
+import { ComposerTools } from './composer/ComposerTools';
+import { attachmentError } from './composer/attachments';
+import type { ModeControl } from '../settings/useResponseMode';
 import { useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowUp, Plus, Square, Paperclip, Globe, Image, Code, Search, Check } from 'lucide-react';
+import { ArrowUp, Square } from 'lucide-react';
 import { icon } from '@shared/Dialog';
 import type { Attachment, Capabilities, Tool } from '@shared/api';
 import { composerStore, setComposerText } from './composer/composerStore';
 import { Dictation } from './Dictation';
 import { Attachments } from './Attachments';
 import { pastedFile, textLimit, originals } from './composer/paste';
-const options = [
-  ['web', 'Buscar na web', Globe],
-  ['image', 'Criar imagem', Image],
-  ['code', 'Executar no Code Interpreter', Code],
-  ['file_search', 'Pesquisar arquivos', Search],
-] as const;
 interface Props {
   modeControl: ModeControl;
   reuse: Attachment[];
   unselect: (id: string) => void;
   caps?: Capabilities;
   busy: boolean;
+  waiting: boolean;
   cancel: () => void;
   submit: (files: File[], tools: Tool[]) => Promise<boolean>;
 }
-export function Composer({ reuse, unselect, caps, busy, cancel, submit, modeControl }: Props) {
+export function Composer({
+  reuse,
+  unselect,
+  caps,
+  busy,
+  waiting,
+  cancel,
+  submit,
+  modeControl,
+}: Props) {
   const { text, selectedMode } = useSyncExternalStore(composerStore.subscribe, composerStore.get);
   const [tools, setTools] = useState<Tool[]>([]);
-  const [menu, setMenu] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   function add(batch: File[]) {
     if (busy) return false;
-    setMenu(false);
-    if (batch.some((f) => f.name.startsWith('.') || f.name.toLowerCase().endsWith('.env'))) {
-      setError('Arquivos ocultos e de ambiente não podem ser anexados.');
-      return false;
-    }
     const all = [...files, ...batch];
-    if (
-      all.length + reuse.length > 10 ||
-      all.reduce((a, f) => a + f.size, 0) > (caps?.max_mb ?? 64) * 1024 ** 2
-    ) {
-      setError('Limite de anexos excedido.');
-      return false;
-    }
-    setError('');
+    const problem = attachmentError(all, reuse.length, caps?.max_mb ?? 64);
+    setError(problem);
+    if (problem) return false;
     setFiles(all);
     return true;
   }
   function send() {
-    if (busy || (!text.trim() && !files.length && !reuse.length)) return;
+    if (waiting || busy || (!text.trim() && !files.length && !reuse.length)) return;
     if (text.length > textLimit) {
       setError(
         'O texto supera o limite de 24.000 caracteres. Reduza ou anexe o trecho antes de enviar.',
       );
       return;
     }
-    setMenu(false);
-    void submit(files, tools).then((ok) => {
+    const problem = attachmentError(files, reuse.length, caps?.max_mb ?? 64);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    void submit(
+      files,
+      tools.filter((tool) => caps?.enabled && caps[tool]),
+    ).then((ok) => {
       if (ok) {
         setFiles([]);
         setComposerText('');
@@ -77,12 +79,6 @@ export function Composer({ reuse, unselect, caps, busy, cancel, submit, modeCont
       onDrop={(e) => {
         e.preventDefault();
         add(Array.from(e.dataTransfer.files));
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') setMenu(false);
-      }}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false);
       }}
     >
       <input
@@ -151,9 +147,13 @@ export function Composer({ reuse, unselect, caps, busy, cancel, submit, modeCont
           }
         }}
         onPaste={(e) => {
-          if (busy) return;
+          if (busy) {
+            e.preventDefault();
+            return;
+          }
           const incoming = Array.from(e.clipboardData.files);
-          if (incoming.length && add(incoming)) {
+          if (incoming.length) {
+            add(incoming);
             e.preventDefault();
             return;
           }
@@ -166,7 +166,7 @@ export function Composer({ reuse, unselect, caps, busy, cancel, submit, modeCont
             return;
           }
           // A native paste would be truncated by maxlength. Preserve the entire draft.
-          const merged = text.slice(0, area.selectionStart) + raw + text.slice(area.selectionStart);
+          const merged = text.slice(0, area.selectionStart) + raw + text.slice(area.selectionEnd);
           if (merged.length > textLimit) {
             setComposerText(merged);
             e.preventDefault();
@@ -187,81 +187,13 @@ export function Composer({ reuse, unselect, caps, busy, cancel, submit, modeCont
         </button>
       )}
       <div className="flex flex-wrap items-center gap-1">
-        <button
-          type="button"
-          aria-label="Mais opções"
-          aria-expanded={menu}
-          className={icon + ' bg-soft'}
-          disabled={busy}
-          onClick={() => setMenu(!menu)}
-        >
-          <Plus size={20} />
-        </button>
-        {menu && (
-          <div className="absolute bottom-14 left-1 z-10 grid max-h-[50dvh] max-w-[95%] overflow-auto rounded-2xl border border-line bg-panel p-2 text-sm shadow-xl">
-            <button
-              className="flex items-center gap-3 rounded-xl p-3 hover:bg-soft"
-              type="button"
-              onClick={() => input.current?.click()}
-            >
-              <Paperclip size={17} />
-              Anexar arquivos
-            </button>
-            {options.map(([key, label, Icon]) => (
-              <button
-                type="button"
-                key={key}
-                className="flex items-center gap-3 rounded-xl p-3 hover:bg-soft disabled:opacity-45"
-                aria-pressed={tools.includes(key)}
-                disabled={!caps?.[key]}
-                onClick={() => {
-                  setTools(tools.includes(key) ? tools.filter((x) => x !== key) : [...tools, key]);
-                  setMenu(false);
-                }}
-              >
-                <Icon size={17} />
-                {label}
-                {tools.includes(key) && <Check size={14} />}
-              </button>
-            ))}
-          </div>
-        )}
-        <select
-          aria-label="Modo de resposta"
-          title={caps?.models[selectedMode]}
-          className="h-10 max-w-36 rounded-full bg-soft px-3 text-sm font-medium"
-          disabled={busy || modeControl.busy}
-          value={selectedMode}
-          onChange={(e) => {
-            const mode = modes.find(([v]) => v === e.target.value);
-            if (mode) {
-              void modeControl.save(mode[0]);
-            }
-          }}
-        >
-          {modes.map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
-        {options
-          .filter(([key]) => tools.includes(key))
-          .map(([key, label, Icon]) => (
-            <button
-              key={key}
-              className={icon + ' bg-soft'}
-              type="button"
-              disabled={busy}
-              aria-label={'Desativar ' + label}
-              onClick={() => setTools(tools.filter((x) => x !== key))}
-            >
-              <Icon size={16} />
-            </button>
-          ))}
+        <ComposerTools
+          {...{ modeControl, selectedMode, tools, setTools, caps, busy }}
+          attach={() => input.current?.click()}
+        />
         <span className="flex-1" />
         <Dictation
-          offline={!caps || caps.provider === 'mock'}
+          offline={!caps?.enabled || caps.provider !== 'openai'}
           disabled={busy}
           append={(s) => setComposerText(text + ' ' + s)}
         />
@@ -279,7 +211,7 @@ export function Composer({ reuse, unselect, caps, busy, cancel, submit, modeCont
             id="submit"
             aria-label="Enviar mensagem"
             type="submit"
-            disabled={!text.trim() && !files.length && !reuse.length}
+            disabled={waiting || (!text.trim() && !files.length && !reuse.length)}
             className="grid size-10 place-items-center rounded-full bg-accent text-inverse disabled:opacity-40"
           >
             <ArrowUp size={21} />

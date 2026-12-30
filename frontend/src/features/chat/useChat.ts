@@ -1,6 +1,8 @@
 import { submitTurn, type Retry } from './submitTurn';
 import { useEffect, useRef, useState } from 'react';
 import { useChatRoute } from './useChatRoute';
+import { openChannel } from '@shared/browser/channel';
+import { createMemoryStore } from '@shared/storage';
 import {
   explain,
   get,
@@ -27,7 +29,11 @@ export function useChat(
   const projectRef = useRef<Item | undefined>(undefined);
   const [current, setCurrent] = useState<Chat>();
   const [rows, setRows] = useState<Message[]>([]);
-  const [live, setLive] = useState('');
+  // Only the message feed subscribes to streamed fragments.
+  const [live] = useState(() => createMemoryStore({ text: '' }));
+  function setLive(text: string) {
+    live.set({ text });
+  }
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -77,6 +83,7 @@ export function useChat(
         ),
       ]);
       if (c.signal.aborted || id !== active.current) return;
+      if (info.id !== id) throw new Error('A conversa recebida não corresponde ao link.');
       setCurrent(info);
       setRows((prev) => (more ? [...messages, ...prev] : messages));
       setOlder(messages.length === pageSize);
@@ -132,45 +139,47 @@ export function useChat(
     home(true);
     channel.current?.postMessage({ logout: true });
   }
+  const owner = session?.id ?? session?.username;
   const { blocker, home, newChat, acceptedRoute, returnPath } = useChatRoute({
-    owner: session?.id ?? session?.username,
+    owner,
     active,
     request,
     fetching,
     open: (id, p) => switchChat(id, false, p),
   });
   useEffect(() => {
-    if (!session) return;
+    if (!owner) return;
     function refresh() {
       setRevision((n) => n + 1);
       if (!request.current && active.current) void load(active.current);
     }
-    const sync = new BroadcastChannel('ia-chat-v1:' + (session.id ?? session.username));
+    const sync = openChannel('ia-chat-v1:' + owner);
     channel.current = sync;
-    sync.onmessage = ({ data }: { data: unknown }) => {
-      if (!data || typeof data !== 'object') return;
-      if ('logout' in data) {
-        location.replace('/');
-        return;
-      }
-      if ('removed' in data && typeof data.removed === 'string') {
-        drafts.current.delete(data.removed);
-        if (data.removed === active.current) {
-          switchChat('', true);
-          home();
+    if (sync)
+      sync.onmessage = ({ data }: { data: unknown }) => {
+        if (!data || typeof data !== 'object') return;
+        if ('logout' in data) {
+          location.replace('/');
+          return;
         }
-      }
-      refresh();
-    };
+        if ('removed' in data && typeof data.removed === 'string') {
+          drafts.current.delete(data.removed);
+          if (data.removed === active.current) {
+            switchChat('', true);
+            home();
+          }
+        }
+        refresh();
+      };
     window.addEventListener('online', refresh);
     return () => {
       window.removeEventListener('online', refresh);
-      sync.close();
+      sync?.close();
       channel.current = null;
       fetching.current?.abort();
       request.current?.abort();
     };
-  }, [session?.id, session?.username]);
+  }, [owner]);
   useEffect(() => {
     if (!current || current.state !== 'running' || busy || loading) return;
     const tick = setTimeout(() => void load(current.id), 4000);
@@ -240,6 +249,10 @@ export function useChat(
     reuse,
     attach,
     unselect: (id: string) => setReuse((prev) => prev.filter((f) => f.id !== id)),
+    retryHistory:
+      invalid && !loading && active.current !== 'invalid'
+        ? () => void load(active.current)
+        : undefined,
     loadOlder: () => void load(active.current, true),
     refresh: () => {
       notify();

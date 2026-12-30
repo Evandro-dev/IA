@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 const id = '12345678-1234-4123-b123-123456789012';
 test('rascunho, tema e navegação por teclado', async ({ page }) => {
-  await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: {} }));
+  await page.route('**/api/v1/**', (route) => route.fulfill({ status: 401, json: {} }));
   await page.goto('/');
   await expect(page.locator('#main-title')).toBeVisible();
   await page.locator('#user-input').fill('Teste');
@@ -41,7 +41,11 @@ test('anexo, resposta SSE, Markdown seguro e fontes', async ({ page }) => {
     if (path.endsWith('/responses')) {
       expect(route.request().method()).toBe('POST');
       expect(route.request().headers()['x-csrf-token']).toBe('mock');
-      expect(route.request().postDataJSON()).toMatchObject({ text: 'Olá', attachments: [id] });
+      expect(route.request().postDataJSON()).toMatchObject({
+        text: 'Olá',
+        attachments: [id],
+        web: true,
+      });
       return route.fulfill({
         contentType: 'text/event-stream',
         body:
@@ -67,12 +71,20 @@ test('anexo, resposta SSE, Markdown seguro e fontes', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Minha conta', { exact: true })).toBeVisible();
   await expect(page.getByText('local', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ditar com voz' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Mais opções' }).click();
+  await expect(page.getByRole('button', { name: 'Criar imagem' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Buscar na web' }).click();
+  await expect(page.getByRole('button', { name: 'Mais opções' })).toBeFocused();
   await page
     .locator('#file-input')
     .setInputFiles({ name: 'teste.txt', mimeType: 'text/plain', buffer: Buffer.from('demo') });
   await page.locator('#user-input').fill('Olá');
   await page.getByRole('button', { name: 'Enviar mensagem' }).click();
   await expect(page.locator('strong')).toHaveText('Olá mundo');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await page.getByRole('button', { name: 'Copiar resposta' }).click();
+  await expect(page.getByText(/Não foi possível copiar/)).toBeVisible();
   await expect(page.locator('article img, a[href^="javascript:"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Visualizar teste.txt' }).click();
   await expect(page.getByRole('dialog')).toContainText('Arquivo recuperado');
@@ -88,7 +100,7 @@ test('anexo, resposta SSE, Markdown seguro e fontes', async ({ page }) => {
 });
 
 test('prévia local, navegação e remoção sem transmitir arquivos', async ({ page }) => {
-  await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: {} }));
+  await page.route('**/api/v1/**', (route) => route.fulfill({ status: 401, json: {} }));
   await page.goto('/');
   await page.locator('#file-input').setInputFiles(
     ['um', 'dois'].map((name) => ({
@@ -111,7 +123,7 @@ test('prévia local, navegação e remoção sem transmitir arquivos', async ({ 
 test('código colado volta ao compositor e anexos rejeitados preservam o texto', async ({
   page,
 }) => {
-  await page.route('**/api/**', (r) => r.fulfill({ status: 401, json: {} }));
+  await page.route('**/api/v1/**', (r) => r.fulfill({ status: 401, json: {} }));
   await page.goto('/');
   const input = page.locator('#user-input');
   await input.fill('Antes ');
@@ -140,7 +152,7 @@ test('código colado volta ao compositor e anexos rejeitados preservam o texto',
   await expect(page.getByRole('alert')).toContainText('rascunho');
 });
 test('PDF isolado em canvas e texto HTML inerte', async ({ page }) => {
-  await page.route('**/api/**', (r) => r.fulfill({ status: 401, json: {} }));
+  await page.route('**/api/v1/**', (r) => r.fulfill({ status: 401, json: {} }));
   await page.goto('/');
   const other = await page.context().newPage();
   await other.setContent('<p>Prévia de prova</p>');

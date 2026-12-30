@@ -216,7 +216,7 @@ export function Sidebar(props: Props) {
                   </NavLink>
                 ))}
                 {projects.error && (
-                  <button onClick={projects.refresh} className="nav-item">
+                  <button onClick={projects.retry} className="nav-item">
                     Recarregar projetos
                   </button>
                 )}

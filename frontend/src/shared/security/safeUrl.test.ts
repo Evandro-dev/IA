@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSafeUrl, toSafeUrl } from './safeUrl';
+import { isSafeUrl, toSafeUrl, webUrl } from './safeUrl';
 
 describe('safeUrl', () => {
   it('accepts http and https URLs', () => {
@@ -16,4 +16,20 @@ describe('safeUrl', () => {
     expect(isSafeUrl('data:image/png;base64,abc')).toBe(true);
     expect(isSafeUrl('data:text/html;base64,abc')).toBe(false);
   });
+});
+
+describe('links em mensagens e fontes', () => {
+  it('normaliza endereços web absolutos', () => {
+    expect(webUrl('https://EXAMPLE.ORG/a b')).toBe('https://example.org/a%20b');
+  });
+  it.each([
+    'javascript:alert(1)',
+    'data:image/png;base64,abc',
+    'blob:https://example.test/value',
+    '//example.org',
+    '/settings/account',
+    'https://nome:senha@example.test/',
+    'https://example.test/\nrecurso',
+    'http:\\example.test/',
+  ])('recusa %s', (value) => expect(webUrl(value)).toBeUndefined());
 });

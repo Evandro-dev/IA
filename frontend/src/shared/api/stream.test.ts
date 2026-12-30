@@ -9,6 +9,17 @@ function split(raw: string) {
   });
 }
 describe('Streaming', () => {
+  it('não revela o conteúdo de JSON inválido na mensagem de erro', async () => {
+    await expect(
+      consume(
+        split('event: delta\ndata: texto-privado\n\n'),
+        () => undefined,
+        () => undefined,
+      ),
+    ).rejects.toThrow(
+      /^O servidor enviou uma resposta incompleta\. Confira o histórico da conversa\.$/,
+    );
+  });
   it('preserva UTF-8 e eventos quebrados entre pacotes', async () => {
     let text = '';
     const end = await consume(

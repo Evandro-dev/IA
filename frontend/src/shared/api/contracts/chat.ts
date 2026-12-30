@@ -8,7 +8,7 @@ export const capabilities = z.object({
   code: z.boolean(),
   file_search: z.boolean(),
   image: z.boolean(),
-  max_mb: z.number(),
+  max_mb: z.number().int().min(1).max(512),
 });
 export const chatInfo = item.extend({
   project_id: z.uuid().nullable(),

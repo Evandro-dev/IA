@@ -57,6 +57,98 @@ async function drawer(page: Page) {
   const mobile = page.getByRole('button', { name: 'Conversas e tarefas' });
   if (await mobile.isVisible()) await mobile.click();
 }
+test('sessão e projetos funcionam com armazenamento e comunicação entre abas bloqueados', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    for (const key of ['BroadcastChannel', 'localStorage', 'sessionStorage']) {
+      Object.defineProperty(window, key, {
+        get() {
+          throw new DOMException('Storage restricted', 'SecurityError');
+        },
+      });
+    }
+  });
+  await local(page);
+  await drawer(page);
+  await page.getByRole('link', { name: 'Pasta 0', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Pasta 0' })).toBeVisible();
+  await expect(page.getByText('Memória do projeto')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('falha no módulo de tarefas permite voltar ao chat com o rascunho', async ({ page }) => {
+  await page.route('**/features/tasks/Tasks.tsx*', (route) => route.abort());
+  await local(page);
+  const input = page.getByRole('textbox', { name: 'Mensagem para o assistente' });
+  await input.fill('Texto antes de abrir as tarefas');
+  await drawer(page);
+  await page.getByRole('button', { name: 'Tarefas', exact: true }).click();
+  const failure = page.getByRole('alert');
+  await expect(failure).toContainText('Não foi possível abrir esta tela');
+  await expect(failure).not.toContainText('Tasks.tsx');
+  await failure.getByRole('link', { name: 'Voltar ao chat' }).click();
+  await expect(input).toHaveValue('Texto antes de abrir as tarefas');
+});
+
+test('erro temporário ao carregar conversa permite repetir sem perder o endereço', async ({
+  page,
+}) => {
+  await local(page);
+  let calls = 0;
+  await page.route('**/api/v1/conversations/' + id(0), (route) => {
+    if (++calls === 1)
+      return route.fulfill({ status: 503, json: { message: 'Tente mais tarde.' } });
+    return route.fulfill({ json: chats[0] });
+  });
+  await drawer(page);
+  await page.getByRole('link', { name: 'Conversa 0', exact: true }).click();
+  await expect(page.getByText('Tente mais tarde.')).toBeVisible();
+  await page.getByRole('button', { name: 'Recarregar conversa' }).click();
+  await expect(page.locator('header')).toContainText('Conversa 0');
+  await expect(page).toHaveURL(new RegExp('/c/' + id(0) + '$'));
+  expect(calls).toBe(2);
+});
+
+test('limite configurado de upload e recuperação dos recursos preservam o rascunho', async ({
+  page,
+}) => {
+  await local(page);
+  let unavailable = true;
+  await page.route('**/api/v1/capabilities', (route) =>
+    unavailable
+      ? route.fulfill({ status: 503, json: { message: 'Recursos indisponíveis.' } })
+      : route.fulfill({
+          json: {
+            enabled: true,
+            provider: 'mock',
+            web: false,
+            code: false,
+            image: false,
+            file_search: false,
+            max_mb: 1,
+            models: { auto: 'mock', fast: 'mock', thinking: 'mock' },
+          },
+        }),
+  );
+  await page.reload();
+  const retry = page.getByRole('button', { name: 'Recarregar recursos do chat' });
+  await expect(retry).toBeVisible();
+  await page.locator('#user-input').fill('Minha mensagem');
+  await expect(page.locator('#submit')).toBeDisabled();
+  unavailable = false;
+  await retry.click();
+  await expect(page.locator('#submit')).toBeEnabled();
+  await page.locator('#file-input').setInputFiles({
+    name: 'exemplo.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.alloc(1024 ** 2 + 1),
+  });
+  await expect(page.getByRole('alert')).toContainText('1 MiB');
+  await expect(page.locator('#user-input')).toHaveValue('Minha mensagem');
+});
 test('paginação global, menus, links e retorno de foco', async ({ page }) => {
   await local(page);
   await drawer(page);
@@ -80,6 +172,34 @@ test('paginação global, menus, links e retorno de foco', async ({ page }) => {
   await page.getByRole('link', { name: 'Conversa 24' }).click();
   await expect(page).toHaveURL('/c/' + id(24));
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('histórico mantém o ponto de leitura e oferece retorno à última mensagem', async ({
+  page,
+}) => {
+  await local(page);
+  const rows = Array.from({ length: 45 }, (_, i) => ({
+    role: 'user',
+    id: id(500 + i),
+    text: 'Mensagem ' + i,
+    details: {},
+  }));
+  await page.route('**/api/v1/conversations/' + id(0) + '/messages**', (route) => {
+    const before = new URL(route.request().url()).searchParams.get('before');
+    return route.fulfill({ json: before ? rows.slice(0, 5) : rows.slice(5) });
+  });
+  await drawer(page);
+  await page.getByRole('link', { name: 'Conversa 0', exact: true }).click();
+  const last = page.getByText('Mensagem 44', { exact: true });
+  await expect(last).toBeInViewport();
+  await page.locator('#chat-feed').evaluate((el) => (el.scrollTop = 0));
+  const first = page.getByText('Mensagem 5', { exact: true });
+  await expect(first).toBeInViewport();
+  await page.getByRole('button', { name: 'Mensagens anteriores' }).click();
+  await expect(page.getByText('Mensagem 0', { exact: true })).toBeAttached();
+  await expect(first).toBeInViewport();
+  await page.getByRole('button', { name: 'Ir para a última mensagem' }).click();
+  await expect(last).toBeInViewport();
 });
 test('pesquisa com teclado, preferência visual e rascunho', async ({ page }) => {
   await local(page);

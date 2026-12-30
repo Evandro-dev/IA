@@ -18,3 +18,15 @@ export function isSafeUrl(value: string, base = window.location.href): boolean {
 export function toSafeUrl(value: string, fallback = '#', base = window.location.href): string {
   return isSafeUrl(value, base) ? value : fallback;
 }
+
+/** Only absolute web links are allowed in model output. */
+export function webUrl(value?: string | null) {
+  try {
+    if (!value || !/^https?:\/\//i.test(value) || /[\r\n\t\\]/.test(value)) return;
+    const url = new URL(value);
+    if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password)
+      return url.href;
+  } catch {
+    return;
+  }
+}

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { get, chatInfo, type Chat, explain } from '@shared/api';
+import { appendPage } from '@shared/api/pagination';
 const size = 24;
 export function useConversationList(revision: number, project?: string, q = '', state = 'active') {
   const [rows, set] = useState<Chat[]>([]);
@@ -12,7 +13,7 @@ export function useConversationList(revision: number, project?: string, q = '', 
     next('');
     set([]);
     extend(false);
-  }, [project, q, state, revision, tick]);
+  }, [project, q, state, revision]);
   useEffect(() => {
     const c = new AbortController();
     loading(true);
@@ -25,9 +26,7 @@ export function useConversationList(revision: number, project?: string, q = '', 
         void get('/conversations?' + query.toString(), chatInfo.array(), c.signal)
           .then((data) => {
             if (c.signal.aborted) return;
-            set((old) =>
-              cursor ? [...old, ...data.filter((r) => !old.some((p) => p.id === r.id))] : data,
-            );
+            set((old) => (cursor ? appendPage(old, data) : data));
             extend(data.length === size);
           })
           .catch((e: unknown) => {
@@ -48,7 +47,7 @@ export function useConversationList(revision: number, project?: string, q = '', 
     rows,
     busy,
     error,
-    more,
+    more: more && !error,
     next: () => next(rows.at(-1)?.id ?? ''),
     retry: () => retry((n) => n + 1),
   };

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { Dialog, field } from '@shared/Dialog';
 import type { Projects } from '@/features/projects/useProjects';
@@ -19,6 +19,10 @@ export function Search({
     [index, select] = useState(0);
   const { rows, busy, error, more, next, retry } = useConversationList(revision, project, q, state);
   const input = useRef<HTMLInputElement>(null);
+  const projectTitles = useMemo(
+    () => new Map(projects.items.map((p) => [p.id, p.title])),
+    [projects.items],
+  );
   const go = useNavigate();
   function open(id: string) {
     close();
@@ -107,7 +111,7 @@ export function Search({
             {c.title}
             <p className="text-xs text-muted">
               {[
-                projects.items.find((p) => p.id === c.project_id)?.title,
+                c.project_id ? projectTitles.get(c.project_id) : undefined,
                 c.archived ? 'Arquivada' : '',
               ]
                 .filter(Boolean)
