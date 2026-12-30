@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Group, Row } from '../settings/Rows';
-import { LoadState } from '../settings/LoadState';
-import { useResource } from '../settings/useResource';
+import { LoadState } from '@shared/LoadState';
+import { useResource } from '@shared/hooks/useResource';
 
 const labels: Record<string, string> = {
   login: 'Entrada na conta',

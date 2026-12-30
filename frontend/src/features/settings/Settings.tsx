@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import { Link } from 'react-router';
 import {
   ChevronDown,
@@ -9,14 +9,18 @@ import {
   HardDrive,
   Sparkles,
 } from 'lucide-react';
-import { Account, type AccountProps } from '../account/Account';
-import { Devices } from '../account/Devices';
-import { Security } from '../account/Security';
+import type { AccountProps } from '../account/Account';
 import type { Appearance } from '../sidebar/preferences';
-import { MemoryPanel } from '../MemoryPanel';
-import { Storage } from '../library/Storage';
 import { General } from './General';
 import type { ModeControl } from './useResponseMode';
+
+const Account = lazy(() => import('../account/Account').then((m) => ({ default: m.Account })));
+const Devices = lazy(() => import('../account/Devices').then((m) => ({ default: m.Devices })));
+const Security = lazy(() => import('../account/Security').then((m) => ({ default: m.Security })));
+const MemoryPanel = lazy(() =>
+  import('../memory/MemoryPanel').then((m) => ({ default: m.MemoryPanel })),
+);
+const Storage = lazy(() => import('../library/Storage').then((m) => ({ default: m.Storage })));
 
 const sections = [
   ['general', 'Geral', SlidersHorizontal, 'Ajuste a aparência e o comportamento do chat.'],
@@ -97,16 +101,24 @@ export function Settings({
           {selected?.[1] ?? 'Página indisponível'}
         </h2>
         <p className="mt-1.5 text-muted">{selected?.[3]}</p>
-        {section === 'general' && <General visual={visual} mode={mode} />}
-        {section === 'account' && <Account {...props} />}
-        {section === 'security' && <Security {...props} />}
-        {section === 'devices' && <Devices {...props} />}
-        {section === 'personalization' && (
-          <div className="mt-8">
-            <MemoryPanel session={props.session} />
-          </div>
-        )}
-        {section === 'storage' && <Storage session={props.session} />}
+        <Suspense
+          fallback={
+            <p className="mt-6 text-muted" role="status">
+              Carregando…
+            </p>
+          }
+        >
+          {section === 'general' && <General visual={visual} mode={mode} />}
+          {section === 'account' && <Account {...props} />}
+          {section === 'security' && <Security {...props} />}
+          {section === 'devices' && <Devices {...props} />}
+          {section === 'personalization' && (
+            <div className="mt-8">
+              <MemoryPanel session={props.session} />
+            </div>
+          )}
+          {section === 'storage' && <Storage session={props.session} />}
+        </Suspense>
       </section>
     </div>
   );

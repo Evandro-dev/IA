@@ -4,10 +4,10 @@ import { z } from 'zod';
 import { change, explain, identity } from '@shared/api';
 import { Dialog, field, primary } from '@shared/Dialog';
 import { Password } from '../auth/Fields';
-import { start } from '../auth/Providers';
+import { start } from '../auth/providerFlow';
 import { Row } from '../settings/Rows';
-import { LoadState } from '../settings/LoadState';
-import { useResource } from '../settings/useResource';
+import { LoadState } from '@shared/LoadState';
+import { useResource } from '@shared/hooks/useResource';
 import type { AccountProps } from './Account';
 
 const policy = z.object({ days: z.number().int().positive(), last_admin: z.boolean() });

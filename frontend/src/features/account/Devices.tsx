@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { SecurityHistory } from './SecurityHistory';
 import { useLocation, useNavigate } from 'react-router';
-import { start } from '../auth/Providers';
+import { start } from '../auth/providerFlow';
 import { z } from 'zod';
 import { Monitor, Globe } from 'lucide-react';
 import { change, explain, identity } from '@shared/api';
@@ -9,8 +9,8 @@ import { Dialog, primary } from '@shared/Dialog';
 import { Confirm } from '@shared/Confirm';
 import { Password } from '../auth/Fields';
 import { Group, Row } from '../settings/Rows';
-import { LoadState } from '../settings/LoadState';
-import { useResource } from '../settings/useResource';
+import { LoadState } from '@shared/LoadState';
+import { useResource } from '@shared/hooks/useResource';
 import type { AccountProps } from './Account';
 
 const devices = z.array(

@@ -17,7 +17,7 @@ const ProviderReturn = lazy(() =>
 );
 const Login = lazy(() => import('./Login').then((m) => ({ default: m.Login })));
 const Workspace = lazy(() =>
-  import('@/features/Workspace').then((m) => ({ default: m.Workspace })),
+  import('./Workspace').then((m) => ({ default: m.Workspace })),
 );
 const Sidebar = lazy(() =>
   import('@/features/sidebar/Sidebar').then((m) => ({ default: m.Sidebar })),
@@ -26,7 +26,7 @@ const Search = lazy(() =>
   import('@/features/conversations/Search').then((m) => ({ default: m.Search })),
 );
 const Memory = lazy(() =>
-  import('@/features/MemoryPanel').then((m) => ({ default: m.MemoryPanel })),
+  import('@/features/memory/MemoryPanel').then((m) => ({ default: m.MemoryPanel })),
 );
 const Access = lazy(() => import('@/features/auth/Access').then((m) => ({ default: m.Access })));
 

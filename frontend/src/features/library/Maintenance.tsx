@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { z } from 'zod';
 import { change, explain, type Session } from '@shared/api';
 import { Group, Row } from '../settings/Rows';
-import { LoadState } from '../settings/LoadState';
-import { useResource } from '../settings/useResource';
+import { LoadState } from '@shared/LoadState';
+import { useResource } from '@shared/hooks/useResource';
 const jobs = z
   .object({
     id: z.uuid(),

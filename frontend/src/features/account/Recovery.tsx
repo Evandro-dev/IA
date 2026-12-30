@@ -4,8 +4,8 @@ import { change, identity, explain } from '@shared/api';
 import { Dialog, field, primary } from '@shared/Dialog';
 import { recoveryAddress, notice } from '../auth/contracts';
 import { Password } from '../auth/Fields';
-import { useResource } from '../settings/useResource';
-import { LoadState } from '../settings/LoadState';
+import { useResource } from '@shared/hooks/useResource';
+import { LoadState } from '@shared/LoadState';
 import { Group, Row } from '../settings/Rows';
 import type { AccountProps } from './Account';
 

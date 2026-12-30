@@ -3,9 +3,9 @@ import { Link } from 'react-router';
 import { ChevronRight, FileText, ImageIcon, ArrowLeft, RefreshCw } from 'lucide-react';
 import type { Session } from '@shared/api';
 import { Group } from '../settings/Rows';
-import { LoadState } from '../settings/LoadState';
-import { useResource } from '../settings/useResource';
-import { Library } from '../Library';
+import { LoadState } from '@shared/LoadState';
+import { useResource } from '@shared/hooks/useResource';
+import { Library } from './Library';
 import { Maintenance } from './Maintenance';
 import { categories, labels, size, usage, type Category } from './storageReport';
 

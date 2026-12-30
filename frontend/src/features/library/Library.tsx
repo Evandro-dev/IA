@@ -2,11 +2,11 @@ import { Confirm } from '@shared/Confirm';
 import { useState } from 'react';
 import { z } from 'zod';
 import { change, explain, type Attachment, type Session } from '@shared/api';
-import { MessageFiles } from './chat/FileGallery';
+import { MessageFiles } from '../chat/FileGallery';
 
-import { usage, size, type Category } from './library/storageReport';
-import { useResource } from './settings/useResource';
-import { LoadState } from './settings/LoadState';
+import { usage, size, type Category } from './storageReport';
+import { useResource } from '@shared/hooks/useResource';
+import { LoadState } from '@shared/LoadState';
 const labels: Record<string, string> = {
   temporary: 'Temporário',
   permanent: 'Permanente na conversa',

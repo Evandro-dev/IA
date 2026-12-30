@@ -5,7 +5,7 @@ import axios from 'axios';
 import { change, explain, identity } from '@shared/api';
 import { Dialog, field, icon, primary } from '@shared/Dialog';
 import { Password } from '../auth/Fields';
-import { start } from '../auth/Providers';
+import { start } from '../auth/providerFlow';
 import { Row } from '../settings/Rows';
 import type { AccountProps } from './Account';
 

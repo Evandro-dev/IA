@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { task, get, change, explain, type Task, type Item, type Session } from '@shared/api';
 import { primary, field } from '@shared/Dialog';
-import type { Projects } from './projects/useProjects';
+import type { Projects } from '../projects/useProjects';
 export function Tasks({
   project: initial,
   projects,

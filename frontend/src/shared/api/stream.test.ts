@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { consume } from './api';
+import { consume } from './stream';
 function split(raw: string) {
   return new ReadableStream<Uint8Array<ArrayBuffer>>({
     start(c) {
