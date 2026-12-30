@@ -8,14 +8,15 @@ import shutil
 import subprocess
 import tarfile
 from datetime import UTC, datetime
-from pathlib import Path
 from uuid import UUID, uuid4
 
-from restore_guard import read_markers, replay
+if __package__:
+    from .compose_cli import COMPOSE, ROOT, TEST
+    from .restore_guard import read_markers, replay
+else:
+    from compose_cli import COMPOSE, ROOT, TEST
+    from restore_guard import read_markers, replay
 
-ROOT = Path(__file__).resolve().parents[1]
-COMPOSE = ["docker", "compose", "--env-file", "backend/.env.example"]
-TEST = COMPOSE + ["-p", "ia-validation", "-f", "compose.yaml", "-f", "ops/compose.test.yaml"]
 DB = 'export PGPASSWORD="$(cat /run/secrets/ia_password)" && exec '
 PG = ["exec", "-T", "postgres", "sh", "-c"]
 OBJECTS = """

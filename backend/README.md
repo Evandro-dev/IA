@@ -62,7 +62,8 @@ As referências públicas do [ChatGPT](https://help.openai.com/en/articles/49368
 Em uma nova instalação, prepare pastas privadas `.secrets/https` e `.secrets/oauth` com acesso limitado ao operador e ao sistema. Gere um certificado local com `.\backend\.venv\Scripts\python.exe ops/issue_localhost.py`. O script só aceita uma pasta vazia. Confirme o hash SHA-256 do arquivo `localhost.cer` e a identidade do emissor antes de confiar nesse certificado público para o usuário atual do Windows. O certificado dura 180 dias, tem apenas o nome `localhost` e não é uma autoridade certificadora. Nunca importe ou divulgue `server.key`. Para renovar, preserve a pasta anterior e emita outro certificado em uma pasta vazia. Retire a confiança do certificado antigo pelo gerenciador de certificados do usuário, conferindo a impressão digital exata.
 
 ```powershell
-$local = @('compose','--env-file','backend/.env.example','-p','ia','-f','compose.yaml','-f','ops/compose.social.yaml')
+if (!(Test-Path -LiteralPath backend/.env)) { Copy-Item -LiteralPath backend/.env.example -Destination backend/.env }
+$local = @('compose','--env-file','backend/.env','-p','ia','-f','compose.yaml','-f','ops/compose.social.yaml')
 docker @local config --quiet
 docker @local up -d --build --wait --wait-timeout 180
 .\backend\.venv\Scripts\python.exe ops/oauth.py check
@@ -74,7 +75,15 @@ O envio externo está adiado. Resend e Brevo são exercitados com transportes si
 
 ## Configuração independente
 
-Crie um banco vazio de propriedade de um papel sem privilégios administrativos e um Redis privado com autenticação. Copie `.env.example` para `.env` nesta pasta e substitua as credenciais localmente. Para produção defina `WORK_MODE=production`, `ORIGINS` como uma lista JSON de origens HTTPS explícitas, e `HOSTS` como uma lista de nomes de host. Use TLS no proxy e impeça acesso direto ao servidor. `IA_SECRETS_DIR` permite carregar campos do Settings a partir de arquivos. O iniciador portátil e o Compose são alternativas de desenvolvimento documentadas [na raiz](../README.md).
+Em uma instalação nova, copie `backend/.env.example` para `backend/.env` e preserve arquivos privados já configurados. O backend carrega o arquivo em UTF-8 e resolve `OBJECTS_DIR=data/objects` em relação a `backend/`, independentemente da pasta de execução. As listas `HOSTS`, `ORIGINS` e `OPENAI_VECTOR_STORE_IDS` usam JSON.
+
+| Ambiente | Configuração |
+|---|---|
+| Compose local | O Compose interpola os limites de sessão, cadastro, verificação, exclusão, contexto, upload e armazenamento de `backend/.env`. O perfil fixa o mock, Mailpit e o volume privado. Os serviços recebem as conexões por `.secrets`. O perfil HTTPS carrega os provedores de `.secrets/oauth`. O arquivo privado fica fora da imagem. |
+| Servidores próprios | Use um banco dedicado, um papel sem privilégios administrativos e um Redis privado autenticado. Descomente `DATABASE_URL` e `REDIS_URL` em `backend/.env` e substitua os exemplos. Codifique caracteres especiais das senhas nas URLs. O cadastro depende de SMTP ativo. |
+| Teste e produção | Defina `WORK_MODE=test` ou `WORK_MODE=production` no processo para ignorar o arquivo de desenvolvimento. Forneça as conexões pelo processo ou por segredos montados. |
+
+Valores explícitos do construtor têm prioridade, seguidos pelas variáveis do processo, arquivos de segredos e configurações locais. Defina `IA_SECRETS_DIR` no processo para indicar as pastas de segredos. Em produção, configure origens HTTPS explícitas, nomes de host e TLS no proxy. Impeça acesso direto ao servidor. Consulte as [instruções de inicialização](../README.md).
 
 ```powershell
 uv run --locked alembic upgrade head
@@ -112,11 +121,12 @@ uv run --locked pytest -q tests/test_dependencies.py
 
 ### Integração e navegador
 
-Use um banco exclusivo vazio chamado `ia_test` e um Redis de testes. Não aponte para produção. Esses testes criam contas, mensagens e tarefas sintéticas, consomem tarefas da fila e preservam dados de diagnóstico. Defina as URLs no processo ou em backend/.env. O comando do navegador também requer o build do frontend e Chromium do Playwright. Ele abre 127.0.0.1 na porta 48080 temporariamente. O SDK recebe um transporte HTTP simulado e a aplicação não precisa de chave real.
+Use um banco exclusivo chamado `ia_test` e um Redis de testes. Esses testes criam contas, mensagens e tarefas sintéticas, consomem tarefas da fila e preservam dados de diagnóstico. Defina as URLs no processo conforme o [guia de validação](#reproduzir-a-validação-isolada-no-windows). O comando do navegador também requer o build do frontend e Chromium do Playwright. Ele abre 127.0.0.1 na porta 48080 temporariamente. O SDK recebe um transporte HTTP simulado e a aplicação não precisa de chave real.
 
 ```powershell
 $env:WORK_MODE="test"
 $env:OPENAI_ENABLED="false"
+$env:AI_PROVIDER="disabled"
 $env:IA_INTEGRATION="1"
 uv run --locked alembic upgrade head
 uv run --locked pytest -q tests
@@ -149,10 +159,10 @@ py ops/check_stack.py --sample
 py ops/backup.py --test
 ```
 
-Em um terminal temporário na raiz, configure as URLs de loopback para as portas dedicadas, sem gravá-las no repositório. A senha nunca precisa ser impressa.
+Em um terminal temporário na raiz, configure as URLs de loopback para as portas dedicadas, sem gravá-las no repositório. Se a porta 15484 estiver reservada, defina `IA_TEST_POSTGRES_PORT` antes de iniciar o Compose e ajuste a URL de validação para a mesma porta.
 
 ```powershell
-$env:DATABASE_URL="postgresql+psycopg://ia:$(Get-Content -Raw .tools/validation/ia_password)@127.0.0.1:55484/ia_test"
+$env:DATABASE_URL="postgresql+psycopg://ia:$(Get-Content -Raw .tools/validation/ia_password)@127.0.0.1:15484/ia_test"
 $env:REDIS_URL="redis://:$(Get-Content -Raw .tools/validation/redis_password)@127.0.0.1:56484/0"
 $env:WORK_MODE="test"
 $env:IA_INTEGRATION="1"

@@ -9,11 +9,14 @@ import ssl
 import subprocess
 import sys
 import urllib.request
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
-ROOT = Path(__file__).resolve().parents[1]
+if __package__:
+    from .compose_cli import ROOT, SOCIAL
+else:
+    from compose_cli import ROOT, SOCIAL
+
 FOLDER = ROOT / ".secrets" / "oauth"
 CERT = ROOT / ".secrets" / "https" / "server.crt"
 ORIGIN = "https://localhost:8443"
@@ -22,18 +25,6 @@ HOSTS = {
     "microsoft": "login.microsoftonline.com",
     "github": "github.com",
 }
-COMPOSE = [
-    "docker",
-    "compose",
-    "--env-file",
-    "backend/.env.example",
-    "-p",
-    "ia",
-    "-f",
-    "compose.yaml",
-    "-f",
-    "ops/compose.social.yaml",
-]
 
 
 def route(name):
@@ -124,7 +115,7 @@ def main():
     save(FOLDER, values)
     subprocess.run(
         [
-            *COMPOSE,
+            *SOCIAL,
             "up",
             "-d",
             "--no-build",

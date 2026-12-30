@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL_ORIGINS = [
@@ -21,12 +21,30 @@ class Settings(BaseSettings):
     # Load only an explicitly scoped file. Never connect to a historical root DSN implicitly.
     model_config = SettingsConfigDict(
         env_file=ROOT / ".env",
+        env_file_encoding="utf-8",
         secrets_dir=os.environ["IA_SECRETS_DIR"].split(os.pathsep)
         if os.getenv("IA_SECRETS_DIR")
         else None,
         extra="ignore",
         hide_input_in_errors=True,
     )
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        # A test or production process must never inherit the developer's database or keys.
+        sources = (init_settings, env_settings, file_secret_settings)
+        isolated = {"test", "production"}
+        if os.getenv("WORK_MODE") in isolated or init_settings().get("work_mode") in isolated:
+            return sources
+        return (*sources, dotenv_settings)
+
     work_mode: Literal["development", "test", "production"] = "development"
     database_url: SecretStr | None = None
     redis_url: SecretStr | None = None
@@ -98,6 +116,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def check_boundary(self):
+        if self.objects_dir is not None and not self.objects_dir.is_absolute():
+            self.objects_dir = ROOT / self.objects_dir
         if (self.google_client_id or self.microsoft_client_id or self.github_client_id) and (
             not self.public_origin.startswith("https://") or self.public_origin not in self.origins
         ):

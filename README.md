@@ -12,25 +12,6 @@ Abra [a aplicação](http://127.0.0.1:8000), clique em **Entrar** e use **Criar 
 - Abra a Biblioteca para reutilizar um arquivo. Em Configurações → Armazenamento, consulte a cota e as pendências. Antes de excluir uma conversa, preserve os anexos desejados na biblioteca ou em um projeto. Anexos em edição ficam no navegador até o envio.
 - Execute `py ops/backup.py` na raiz com o Compose ativo para gerar e verificar uma cópia consistente do banco e dos arquivos referenciados. Proteja `.tools/backup` como dado privado. Veja [recuperação](docs/ARQUITETURA.md#backup-e-recuperação).
 
-## Ambiente portátil independente no Windows
-
-A partir da raiz, use PowerShell. O Python e os binários portáteis que foram validados nesta máquina estão em diretórios locais ignorados pelo Git. O frontend compilado está em `frontend/dist`. O comando `start` prepara uma base de desenvolvimento independente em `.tools/development`, inicia PostgreSQL e Redis em loopback e aplica as migrations. Não reutilize a base histórica.
-
-```powershell
-$python = ".\backend\.venv\Scripts\python.exe"
-& $python ops/local.py start
-& $python ops/local.py user evandro --admin
-& $python ops/local.py api
-```
-
-Na primeira execução, escolha e confirme a senha interativamente. Use de 15 a 256 caracteres. Nas seguintes, omita o comando `user`. Em outro terminal, a partir da raiz, inicie o worker.
-
-```powershell
-.\backend\.venv\Scripts\python.exe ops/local.py worker
-```
-
-Abra [a plataforma local](http://127.0.0.1:8000). Para parar, use Ctrl+C nos terminais do worker e da API e execute `.\backend\.venv\Scripts\python.exe ops/local.py stop`. O banco permanece no disco. Esse iniciador sempre define `OPENAI_ENABLED=false`.
-
 ## Instalação reproduzível
 
 Use Node 26.15.1, npm 12.2.3, uv 0.14.0 e Python 3.15.3. Em uma cópia nova, com Node e um Python de bootstrap instalados, os comandos abaixo instalam as ferramentas no projeto sem alterar o PATH permanente.
@@ -50,23 +31,24 @@ Set-Location ..
 
 Use `backend/.venv` como interpretador na IDE. O comando `uv sync --directory backend --locked` instala a aplicação e as ferramentas de desenvolvimento a partir de `backend/pyproject.toml` e `backend/uv.lock`. O Docker usa a [exportação de produção com hashes](backend/README.md#comandos-de-qualidade).
 
-O iniciador Windows procura [PostgreSQL 19.0 portátil da EDB](https://www.enterprisedb.com/download-postgresql-binaries) em `.tools/pgsql/bin` e a [compilação comunitária Redis 8.12.2 MSYS2](https://github.com/redis-windows/redis-windows/releases) em `.tools/Redis-8.12.2-Windows-x64-msys2`. Use esses binários apenas no desenvolvimento local. As portas são 55543 e 56580. Para usar servidores próprios, siga [as instruções da API](backend/README.md). O Docker usa a imagem oficial do Redis.
+O Docker fornece o PostgreSQL e o Redis em rede privada. Para usar servidores próprios, consulte as [instruções da API](backend/README.md#configuração-independente).
 
 ## Docker Compose
 
 Nesta estação, [o login com HTTPS](https://localhost:8443/login) usa a sobreposição `ops/compose.social.yaml`. A página na porta 8000 redireciona para o HTTPS. Para recriar a instalação mantendo o login social, siga o [perfil HTTPS](backend/README.md#operação-do-perfil-local-com-https). O exemplo abaixo inicia o perfil HTTP básico em instalações sem certificado.
 
-Requer engine Linux funcional. Passe `backend/.env.example` explicitamente ao Compose e mantenha as credenciais em `.secrets`. Para executar a API de forma independente, use [backend/.env](backend/README.md#configuração-independente). A raiz do repositório dispensa um arquivo `.env`.
+Requer engine Linux funcional. O arquivo privado `backend/.env` centraliza os parâmetros configuráveis. A raiz do repositório dispensa um arquivo `.env`. O Compose recebe apenas as variáveis declaradas em `compose.yaml` e monta as credenciais dos serviços a partir de `.secrets`.
 
 ```powershell
 py ops/provision.py
-docker compose --env-file backend/.env.example config --quiet
-docker compose --env-file backend/.env.example up --build -d --wait --wait-timeout 180
+if (!(Test-Path -LiteralPath backend/.env)) { Copy-Item -LiteralPath backend/.env.example -Destination backend/.env }
+docker compose --env-file backend/.env config --quiet
+docker compose --env-file backend/.env up --build -d --wait --wait-timeout 180
 # Opcional na primeira instalação, apenas para provisionar o administrador local.
-docker compose --env-file backend/.env.example exec api python -m app.entrypoints.manage evandro --admin
+docker compose --env-file backend/.env exec api python -m app.entrypoints.manage evandro --admin
 ```
 
-As portas 8000 da aplicação e 8025 do Mailpit ficam em loopback. O SMTP é interno. A interface é compilada num estágio Node e servida pela API. Os serviços são postgres, redis, migrate, api, worker e mailpit. O Compose é um perfil local, com chaves geradas em `.secrets`. Preserve esses arquivos junto de backups protegidos. Gerar outras senhas não altera as credenciais de um volume já iniciado. Para pausar use `docker compose --env-file backend/.env.example stop --timeout 100`.
+As portas 8000 da aplicação e 8025 do Mailpit ficam em loopback. O SMTP é interno. A interface é compilada num estágio Node e servida pela API. Os serviços são postgres, redis, migrate, api, worker e mailpit. O Compose é um perfil local, com chaves geradas em `.secrets`. Preserve esses arquivos junto de backups protegidos. Gerar outras senhas não altera as credenciais de um volume já iniciado. Para pausar use `docker compose --env-file backend/.env stop --timeout 100`.
 
 O Compose local usa cadastro público verificado. Para suspender novas inscrições, defina `REGISTRATION_ENABLED=false` ao criar os serviços. Os registros históricos do fluxo antigo continuam no PostgreSQL. A API real da OpenAI permanece desligada.
 
