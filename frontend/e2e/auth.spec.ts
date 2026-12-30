@@ -152,6 +152,16 @@ test('cadastro social exibe termos e recusa origem inválida', async ({ page }) 
   await expect(page.getByText(/Ao continuar com um provedor/)).toBeVisible();
 });
 
+test('falha no retorno do provedor permite recomeçar sem enviar credenciais', async ({ page }) => {
+  const writes = await guest(page);
+  await page.goto('/login?oauth=return#provider-error');
+  await expect(page.getByRole('alert')).toContainText('validar o retorno do provedor');
+  await page.getByRole('button', { name: 'Voltar para entrar' }).click();
+  await expect(page.locator('input[name=username]')).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(writes).toEqual([]);
+});
+
 test('retorno recusado oferece recomeço, sem repetir a autorização', async ({ page }) => {
   const writes = await guest(page);
   await page.goto('/login#provider-login');

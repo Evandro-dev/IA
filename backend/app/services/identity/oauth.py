@@ -1,9 +1,10 @@
 import json
+import logging
 import secrets
 
 from authlib.common.errors import AuthlibBaseError
 from httpx2 import HTTPError
-from joserfc.errors import JoseError
+from joserfc.errors import ClaimError, JoseError
 
 from app.core.runtime import Runtime
 from app.core.security import digest
@@ -14,6 +15,36 @@ from app.schemas.identity.identities import Start
 from app.services.identity import federation
 from app.services.identity.registration import VERSION
 from app.services.identity.social import denied
+
+log = logging.getLogger("uvicorn.error")
+
+
+def rejection_reason(exc: Exception) -> str:
+    # Never log raw provider responses, exception messages, codes or token contents.
+    if isinstance(exc, ClaimError) and exc.claim in {
+        "iat",
+        "exp",
+        "nbf",
+        "aud",
+        "nonce",
+        "azp",
+        "iss",
+        "at_hash",
+    }:
+        return "claim_" + exc.claim
+    if isinstance(exc, AuthlibBaseError) and exc.error in {
+        "invalid_client",
+        "invalid_grant",
+        "invalid_request",
+        "temporarily_unavailable",
+    }:
+        return exc.error
+    if isinstance(exc, HTTPError | OSError):
+        return "provider_http"
+    if isinstance(exc, JoseError):
+        return "id_token"
+    return "provider_response"
+
 
 PURPOSE = {
     "verify_username": "username",
@@ -113,12 +144,18 @@ async def resolve_callback(
 ):
     p = provider(rt, name)
     if not browser or not state:
+        log.warning("oauth callback rejected provider=%s reason=missing_binding", name)
         return None
     value = await rt.redis.getdel(state_key(name, browser, state))
-    if not value or not code or (iss and iss != p.issuer):
+    if not value:
+        log.warning("oauth callback rejected provider=%s reason=invalid_state", name)
+        return None
+    if not code:
+        log.warning("oauth callback rejected provider=%s reason=no_code", name)
         return None
     tx = json.loads(value)
-    if tx["issuer"] != p.issuer or tx["client"] != p.client_id:
+    if (iss and iss != p.issuer) or tx["issuer"] != p.issuer or tx["client"] != p.client_id:
+        log.warning("oauth callback rejected provider=%s reason=provider_mismatch", name)
         return None
     try:
         profile = (
@@ -126,7 +163,16 @@ async def resolve_callback(
             if name == "github" and rt.github
             else await oidc.resolve(p, code, tx["verifier"], tx["nonce"])
         )
-    except AuthlibBaseError, HTTPError, JoseError, TypeError, KeyError, ValueError, OSError:
+    except (
+        AuthlibBaseError,
+        HTTPError,
+        JoseError,
+        TypeError,
+        KeyError,
+        ValueError,
+        OSError,
+    ) as exc:
+        log.warning("oauth callback rejected provider=%s reason=%s", name, rejection_reason(exc))
         return None
     pending = secrets.token_urlsafe(32)
     pending_tx = Pending(

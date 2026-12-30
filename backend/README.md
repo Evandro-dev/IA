@@ -41,6 +41,10 @@ Na raiz, execute `.\backend\.venv\Scripts\python.exe ops/oauth.py google`, subst
 
 Para novas contas, um endereço do [Google](https://developers.google.com/identity/sign-in/web/backend-auth) requer verificação e domínio Gmail ou Workspace. Um endereço externo usado no Google pode mudar de titular. O [Microsoft Entra](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference) não garante a posse do endereço via `email` ou `preferred_username`. O [GitHub](https://docs.github.com/en/rest/users/emails) exige endereço principal verificado. Não há importação de telefone ou permissões de contatos. Contas antigas preservam seus dados.
 
+O Orion tolera até três segundos de adiantamento na emissão (`iat`) de um token OIDC. A validade inicial (`nbf`) e a expiração (`exp`) continuam estritas. A assinatura, o emissor, o destinatário e o nonce continuam obrigatórios. Veja a [especificação OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation).
+
+Ao investigar um retorno em `#provider-error`, procure `oauth callback rejected` nos registros da API. A categoria `invalid_state` indica uma tentativa expirada, já consumida ou sem correspondência neste navegador. `claim_iat` indica emissão inválida e pede conferir os relógios do host e do Docker. `invalid_client` pede conferir o registro do aplicativo. O evento informativo `issued_at_clock_skew` indica uma diferença tolerada. Reinicie o acesso numa única aba em vez de repetir o callback. Nunca compartilhe a URL de retorno, cookies ou a resposta do provedor.
+
 Para a Microsoft o padrão é o [tenant de contas pessoais](https://learn.microsoft.com/en-us/dotnet/api/microsoft.identity.client.tenantprofile.tenantid). Um UUID organizacional limita o acesso ao tenant indicado.
 
 ### Operação do perfil local com HTTPS

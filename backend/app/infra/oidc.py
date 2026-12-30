@@ -1,6 +1,8 @@
 """OpenID Connect adapters. Endpoints and issuers never come from the browser."""
 
+import logging
 from dataclasses import dataclass, field
+from time import time
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -11,6 +13,9 @@ from joserfc import jwt
 from joserfc.jwk import KeySet
 
 from app.core.config import Settings
+
+log = logging.getLogger("uvicorn.error")
+ISSUED_AT_SKEW_SECONDS = 3
 
 
 @dataclass(frozen=True)
@@ -121,12 +126,20 @@ def subject(p: Provider, nonce: str, tokens, keys) -> ProviderProfile:
             "access_token": tokens.get("access_token"),
         },
     )
-    claims.validate()
+    now = int(time())
+    # Authlib applies leeway to all time claims. Keep expiry and not-before strict.
+    claims.validate(now=now, leeway=ISSUED_AT_SKEW_SECONDS)
+    validity = jwt.JWTClaimsRegistry(now=now)
+    validity.validate_exp(claims["exp"])
+    if "nbf" in claims:
+        validity.validate_nbf(claims["nbf"])
     sub = claims["sub"]
     if claims["iss"] != p.issuer or not isinstance(sub, str) or not 1 <= len(sub) <= 255:
         raise ValueError("identity")
     if p.name == "microsoft" and claims.get("tid") != p.issuer.split("/")[3]:
         raise ValueError("tenant")
+    if claims["iat"] > now:
+        log.info("oidc issued_at_clock_skew provider=%s", p.name)
     name = claims.get("name")
     email = claims.get("email")
     # Third-party Google addresses and Microsoft aliases are not mailbox proofs.

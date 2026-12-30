@@ -74,7 +74,10 @@ export function ProviderReturn({ session, update, failed, hash }: Props) {
     return (
       <AuthDialog title="Não foi possível continuar" close={close}>
         <p role="alert">
-          {error || 'O acesso foi interrompido. Tente novamente com a conta correta.'}
+          {error ||
+            (failed
+              ? 'O Orion não conseguiu validar o retorno do provedor. Inicie uma nova tentativa nesta aba.'
+              : 'Sua sessão mudou durante o acesso. Reinicie a operação nesta aba.')}
         </p>
         <button className={primary} onClick={close}>
           {session ? 'Voltar à segurança' : 'Voltar para entrar'}

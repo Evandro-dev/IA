@@ -1,22 +1,36 @@
 import time
 import unittest
+from functools import partial
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
-from authlib.common.errors import AuthlibBaseError
+import httpx2
+from authlib.common.errors import AuthlibBaseError, OAuthError
+from authlib.integrations.httpx_client import AsyncOAuth2Client
 from joserfc import jwt
-from joserfc.errors import JoseError
+from joserfc.errors import InvalidClaimError, JoseError
 from joserfc.jwk import RSAKey
 from pydantic import SecretStr
 
 from app.core.config import PERSONAL_TENANT, Settings
-from app.infra.oidc import Provider, ProviderProfile, configured, subject
+from app.infra.oidc import ISSUED_AT_SKEW_SECONDS, Provider, ProviderProfile, configured, subject
+from app.services.identity.oauth import rejection_reason
 from app.services.identity.registration import VERSION
 from tests.test_platform import PlatformFixture
 
 
 class OidcClaims(unittest.TestCase):
+    def test_callback_reasons_never_include_provider_input(self):
+        for error, reason in [
+            (InvalidClaimError("iat", "private"), "claim_iat"),
+            (InvalidClaimError("private"), "id_token"),
+            (OAuthError("invalid_client", "private"), "invalid_client"),
+            (OAuthError("private", "private"), "provider_response"),
+            (OSError("private"), "provider_http"),
+        ]:
+            self.assertEqual(rejection_reason(error), reason)
+
     def test_provider_isolation_and_callback_origins(self):
         origin = "https://localhost:8443"
         app = Settings(
@@ -95,6 +109,20 @@ class OidcClaims(unittest.TestCase):
         self.assertTrue(
             check(email="a@example.org", email_verified=True, hd="example.org").email_verified
         )
+        now = int(time.time())
+        with patch("app.infra.oidc.time", return_value=now):
+            for delta in (1, ISSUED_AT_SKEW_SECONDS):
+                self.assertEqual(check(iat=now + delta).subject, "abc")
+            for bad_time in (
+                {"iat": now + ISSUED_AT_SKEW_SECONDS + 1},
+                {"iat": now - 60, "exp": now},
+                {"iat": now - 60, "exp": now - 1},
+                {"nbf": now + 1},
+                {"iat": now + 1, "nonce": "invalid"},
+                {"iat": now + 1, "aud": "other"},
+            ):
+                with self.subTest(claim=bad_time), self.assertRaises((JoseError, AuthlibBaseError)):
+                    check(**bad_time)
         for bad in [
             {"iss": "https://other.invalid"},
             {"aud": "other"},
@@ -128,6 +156,112 @@ class OidcClaims(unittest.TestCase):
 
 
 class Federation(PlatformFixture):
+    async def test_google_login_with_signed_token_one_second_ahead(self):
+        self.rt.cfg.mail_backend = "test"
+        self.client.base_url = "https://localhost/api/v1/"
+        provider = Provider(
+            "google",
+            "https://accounts.google.com",
+            "test",
+            "fixture",
+            "https://localhost/api/v1/auth/oidc/google/callback",
+        )
+        key = RSAKey.generate_key(2048, parameters={"kid": "fixture"})
+        now = int(time.time())
+        discovery = {
+            "issuer": provider.issuer,
+            "authorization_endpoint": provider.issuer + "/o/oauth2/v2/auth",
+            "token_endpoint": "https://oauth2.googleapis.com/token",
+            "jwks_uri": "https://www.googleapis.com/oauth2/v3/certs",
+        }
+
+        async def respond(request: httpx2.Request):
+            url = str(request.url)
+            if url == provider.issuer + "/.well-known/openid-configuration":
+                return httpx2.Response(200, json=discovery)
+            if url == discovery["jwks_uri"]:
+                return httpx2.Response(200, json={"keys": [key.as_dict(private=False)]})
+            self.assertEqual(url, discovery["token_endpoint"])
+            fields = parse_qs(request.content.decode())
+            self.assertEqual(fields["code"], ["fixture"])
+            self.assertEqual(fields["redirect_uri"], [provider.callback])
+            self.assertIn("code_verifier", fields)
+            signed = jwt.encode(
+                {"alg": "RS256", "kid": "fixture"},
+                {
+                    "sub": uuid4().hex,
+                    "iss": provider.issuer,
+                    "aud": provider.client_id,
+                    "iat": now + 1,
+                    "exp": now + 3600,
+                    "nonce": query["nonce"][0],
+                    "name": "Teste Social",
+                },
+                key,
+            )
+            return httpx2.Response(
+                200,
+                json={
+                    "id_token": signed,
+                    "access_token": "fixture",
+                    "token_type": "Bearer",
+                    "expires_in": 3600,
+                },
+            )
+
+        transport = httpx2.MockTransport(respond)
+        http = partial(httpx2.AsyncClient, transport=transport)
+        oauth = partial(AsyncOAuth2Client, transport=transport)
+        with (
+            patch("app.infra.oidc.configured", return_value={"google": provider}),
+            patch("app.infra.oidc.httpx2.AsyncClient", http),
+            patch("app.infra.oidc.AsyncOAuth2Client", oauth),
+            patch("app.infra.oidc.time", return_value=now),
+        ):
+            start = await self.client.post(
+                "auth/oidc/google/start", json={"action": "login", "accepted_version": VERSION}
+            )
+            query = parse_qs(urlsplit(start.json()["url"]).query)
+            callback = await self.client.get(
+                "auth/oidc/google/callback",
+                params={"code": "fixture", "iss": provider.issuer, "state": query["state"][0]},
+            )
+            self.assertEqual(callback.headers["location"], "/login?oauth=return#provider-login")
+            login = await self.client.post("auth/oidc/complete", json={"mode": "access"})
+            self.assertEqual(login.status_code, 200)
+            self.assertFalse(login.json()["has_password"])
+            self.assertEqual((await self.client.get("auth/session")).json()["method"], "google")
+
+    async def test_callback_failure_is_safe_and_consumed(self):
+        self.client.base_url = "https://localhost/api/v1/"
+        p = Provider(
+            "google", "https://accounts.google.com", "test", "fixture", "https://localhost/callback"
+        )
+        with (
+            patch("app.infra.oidc.configured", return_value={"google": p}),
+            patch(
+                "app.infra.oidc.metadata",
+                return_value={"authorization_endpoint": "https://accounts.google.com/example"},
+            ),
+            patch(
+                "app.infra.oidc.resolve", side_effect=OAuthError("invalid_grant", "private")
+            ) as resolve,
+        ):
+            start = await self.client.post("auth/oidc/google/start", json={"action": "login"})
+            state = parse_qs(urlsplit(start.json()["url"]).query)["state"][0]
+            path = "auth/oidc/google/callback?code=private&state=" + state
+            with self.assertLogs("uvicorn.error", level="WARNING") as captured:
+                for _ in range(2):
+                    response = await self.client.get(path)
+                    self.assertEqual(
+                        response.headers["location"], "/login?oauth=return#provider-error"
+                    )
+            resolve.assert_awaited_once()
+            self.assertIn("reason=invalid_grant", captured.output[0])
+            self.assertIn("reason=invalid_state", captured.output[1])
+            self.assertNotIn("private", str(captured.output))
+            self.assertNotIn(state, str(captured.output))
+
     async def test_setup_only_on_local_development(self):
         for mode, origin, available in [
             ("test", "http://localhost:8000", False),
