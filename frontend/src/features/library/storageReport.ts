@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { file } from '@shared/api';
+import { reusableFile } from '@shared/api';
 export const categories = ['files', 'images'] as const;
 export type Category = (typeof categories)[number];
 export const labels = { files: 'Arquivos', images: 'Imagens' };
@@ -10,9 +10,8 @@ export const usage = z.object({
   pending: z.number(),
   has_more: z.boolean(),
   categories: z.object({ files: group, images: group }),
-  files: file
+  files: reusableFile
     .extend({
-      size: z.number(),
       state: z.enum(['temporary', 'permanent', 'library', 'project']),
       project_id: z.uuid().nullable(),
       conversation_id: z.uuid().nullable(),

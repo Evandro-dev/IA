@@ -36,7 +36,7 @@ export function useSession() {
             else setState('ready');
             return;
           }
-          if (session && (session.id ?? session.username) !== (s.id ?? s.username)) {
+          if (session && session.id !== s.id) {
             location.replace('/');
             return;
           }

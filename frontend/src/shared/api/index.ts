@@ -1,5 +1,14 @@
 export { preferences, identity, type Session } from './contracts/identity';
-export { item, file, task, type Item, type Attachment, type Task } from './contracts/workspace';
+export {
+  item,
+  file,
+  reusableFile,
+  task,
+  type ReusableFile,
+  type Item,
+  type Attachment,
+  type Task,
+} from './contracts/workspace';
 export {
   capabilities,
   chatInfo,

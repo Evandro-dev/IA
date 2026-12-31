@@ -7,6 +7,11 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+class Problem(BaseModel):
+    code: str
+    message: str
+
+
 class Title(Input):
     title: str = Field(min_length=1, max_length=120)
 

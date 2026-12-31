@@ -149,6 +149,59 @@ test('limite configurado de upload e recuperação dos recursos preservam o rasc
   await expect(page.getByRole('alert')).toContainText('1 MiB');
   await expect(page.locator('#user-input')).toHaveValue('Minha mensagem');
 });
+test('a biblioteca preserva o tamanho ao voltar ao chat e bloqueia excesso antes do upload', async ({
+  page,
+}) => {
+  await local(page);
+  const size = 64 * 1024 ** 2;
+  const posts: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && /\/api\/v1\/(files|conversations)/.test(r.url()))
+      posts.push(r.url());
+  });
+  await page.route('**/api/v1/files/storage/usage**', (r) =>
+    r.fulfill({
+      json: {
+        used: size,
+        limit: 2 * 1024 ** 3,
+        pending: 0,
+        has_more: false,
+        categories: {
+          files: { bytes: size, count: 1, links: 1 },
+          images: { bytes: 0, count: 0, links: 0 },
+        },
+        files: [
+          {
+            id: id(75),
+            name: 'manual.pdf',
+            size,
+            mime: 'application/pdf',
+            state: 'library',
+            project_id: null,
+            conversation_id: null,
+            expires_at: null,
+            remote_expires_at: null,
+          },
+        ],
+      },
+    }),
+  );
+  await drawer(page);
+  await page.getByText('Biblioteca', { exact: true }).first().click();
+  await page.getByRole('button', { name: 'Anexar ao chat' }).click();
+  const reused = page.getByRole('button', { name: /manual\.pdf/ });
+  await expect(reused).toBeVisible();
+  await page.locator('#user-input').fill('Rascunho da biblioteca');
+  await page
+    .locator('#file-input')
+    .setInputFiles({ name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('a') });
+  await expect(page.getByRole('alert')).toContainText('64 MiB');
+  await reused.click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('#user-input')).toHaveValue('Rascunho da biblioteca');
+  expect(posts).toEqual([]);
+});
+
 test('paginação global, menus, links e retorno de foco', async ({ page }) => {
   await local(page);
   await drawer(page);

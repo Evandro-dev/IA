@@ -1,4 +1,4 @@
-from typing import Protocol
+from typing import BinaryIO, Protocol
 
 
 class FileReader(Protocol):
@@ -9,6 +9,8 @@ class FileReader(Protocol):
 class IncomingFile(FileReader, Protocol):
     """A seekable, bounded upload provided by the transport."""
 
+    @property
+    def file(self) -> BinaryIO: ...
     @property
     def filename(self) -> str | None: ...
     @property

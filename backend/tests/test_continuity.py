@@ -473,7 +473,9 @@ class Continuity(PlatformFixture):
             session = await db.scalar(select(Session.id).where(Session.owner == self.account.id))
         assert session
         user = Principal(
-            self.account.id, session, Identity(username=self.name, admin=False, csrf="test")
+            self.account.id,
+            session,
+            Identity(id=self.account.id, username=self.name, admin=False, csrf="test"),
         )
         f = await self.upload()
         stream = await start_stream(

@@ -8,7 +8,25 @@ function split(raw: string) {
     },
   });
 }
+const ready =
+  'event: ready\ndata: {"conversation_id":"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa","title":"Teste"}\n\n';
+const end = 'event: completed\ndata: {"input":2}\n\n';
 describe('Streaming', () => {
+  it.each([
+    end,
+    ready + ready + end,
+    ready + end + end,
+    ready + end + ready,
+    'event: delta\ndata: {"text":"x"}\n\n' + ready + end,
+  ])('recusa sequência inválida %s', async (raw) => {
+    await expect(
+      consume(
+        split(raw),
+        () => undefined,
+        () => undefined,
+      ),
+    ).rejects.toThrow('Sequência');
+  });
   it('não revela o conteúdo de JSON inválido na mensagem de erro', async () => {
     await expect(
       consume(
@@ -24,7 +42,8 @@ describe('Streaming', () => {
     let text = '';
     const end = await consume(
       split(
-        ': ping\r\n\r\nevent: delta\r\ndata: {"text":"ação"}\r\n\r\nevent: completed\ndata: {"input":2}\n\n',
+        ready +
+          ': ping\r\n\r\nevent: delta\r\ndata: {"text":"ação"}\r\n\r\nevent: completed\ndata: {"input":2}\n\n',
       ),
       (s) => {
         text += s;

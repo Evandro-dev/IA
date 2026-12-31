@@ -22,7 +22,7 @@ export function Username({ session, update }: Pick<AccountProps, 'session' | 'up
   const { hash } = useLocation();
   const go = useNavigate();
   const social = session.has_password === false;
-  const draft = 'orion:username:' + (session.id ?? session.username);
+  const draft = 'orion:username:' + session.id;
   const verified = social && hash === '#username-verified';
   const [open, edit] = useState(false);
   const [busy, wait] = useState(false);

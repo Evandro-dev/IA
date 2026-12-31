@@ -1,16 +1,16 @@
-import asyncio
 import re
 from codecs import getincrementaldecoder
 from collections.abc import AsyncGenerator
 from contextlib import suppress
+from typing import BinaryIO
 
-from openai import AsyncOpenAI, NotFoundError, OpenAIError
+from openai import AsyncOpenAI, NotFoundError
 
 from app.domain.exceptions import Fault
 from app.domain.references import RemoteFile
 from app.domain.uploads import FileReader
 
-PART = 8 * 1024**2
+MAX_REMOTE_BYTES = 512_000_000
 TTL = 86400
 
 
@@ -39,36 +39,16 @@ async def inspect_text(file: FileReader):
         await file.seek(0)
 
 
-async def upload(client: AsyncOpenAI, file: FileReader, name: str, mime: str, size: int) -> str:
-    if size <= PART:
-        result = await client.files.create(
-            file=(name, await file.read(), mime),
-            purpose="user_data",
-            expires_after={"anchor": "created_at", "seconds": TTL},
-        )
-        return result.id
-    request = await client.uploads.create(
-        bytes=size,
-        filename=name,
-        mime_type=mime,
+async def upload(client: AsyncOpenAI, file: BinaryIO, name: str, mime: str, size: int) -> str:
+    if not 0 < size <= MAX_REMOTE_BYTES:
+        raise Fault(413, "remote_size", "Arquivo fora do limite de envio ao provedor.")
+    # The SDK streams a seekable binary file, including retries, without loading it all at once.
+    result = await client.files.create(
+        file=(name, file, mime),
         purpose="user_data",
         expires_after={"anchor": "created_at", "seconds": TTL},
     )
-    complete = False
-    try:
-        parts = []
-        while chunk := await file.read(PART):
-            part = await client.uploads.parts.create(request.id, data=chunk)
-            parts.append(part.id)
-        result = await client.uploads.complete(request.id, part_ids=parts)
-        if not result.file:
-            raise Fault(502, "upload", "Envio incompleto.")
-        complete = True
-        return result.file.id
-    finally:
-        if not complete:
-            with suppress(OpenAIError):
-                await asyncio.shield(client.uploads.cancel(request.id))
+    return result.id
 
 
 async def download(client: AsyncOpenAI, file: RemoteFile) -> AsyncGenerator[bytes]:

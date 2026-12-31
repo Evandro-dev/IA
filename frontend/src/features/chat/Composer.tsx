@@ -4,14 +4,14 @@ import type { ModeControl } from '../settings/useResponseMode';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowUp, Square } from 'lucide-react';
 import { icon } from '@shared/Dialog';
-import type { Attachment, Capabilities, Tool } from '@shared/api';
+import type { ReusableFile, Capabilities, Tool } from '@shared/api';
 import { composerStore, setComposerText } from './composer/composerStore';
 import { Dictation } from './Dictation';
 import { Attachments } from './Attachments';
 import { pastedFile, textLimit, originals } from './composer/paste';
 interface Props {
   modeControl: ModeControl;
-  reuse: Attachment[];
+  reuse: ReusableFile[];
   unselect: (id: string) => void;
   caps?: Capabilities;
   busy: boolean;
@@ -38,7 +38,7 @@ export function Composer({
   function add(batch: File[]) {
     if (busy) return false;
     const all = [...files, ...batch];
-    const problem = attachmentError(all, reuse.length, caps?.max_mb ?? 64);
+    const problem = attachmentError(all, reuse, caps?.max_mb ?? 64);
     setError(problem);
     if (problem) return false;
     setFiles(all);
@@ -52,15 +52,16 @@ export function Composer({
       );
       return;
     }
-    const problem = attachmentError(files, reuse.length, caps?.max_mb ?? 64);
-    if (problem) {
-      setError(problem);
-      return;
-    }
-    void submit(
+    const active = tools.filter((tool) => caps?.enabled && caps[tool]);
+    const problem = attachmentError(
       files,
-      tools.filter((tool) => caps?.enabled && caps[tool]),
-    ).then((ok) => {
+      reuse,
+      caps?.max_mb ?? 64,
+      active.includes('code') ? null : caps?.max_document_bytes,
+    );
+    setError(problem);
+    if (problem) return;
+    void submit(files, active).then((ok) => {
       if (ok) {
         setFiles([]);
         setComposerText('');
@@ -98,7 +99,10 @@ export function Composer({
           type="button"
           disabled={busy}
           className="rounded-full bg-soft px-3 py-1 text-sm"
-          onClick={() => unselect(f.id)}
+          onClick={() => {
+            setError('');
+            unselect(f.id);
+          }}
         >
           {f.name} ×
         </button>
@@ -118,7 +122,10 @@ export function Composer({
           );
         }}
         files={files}
-        remove={(f) => setFiles(files.filter((x) => x !== f))}
+        remove={(f) => {
+          setError('');
+          setFiles(files.filter((x) => x !== f));
+        }}
         disabled={busy}
       />
       {error && (

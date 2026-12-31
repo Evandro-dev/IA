@@ -14,16 +14,18 @@ from app.db.repositories.audit import notice
 from app.db.repositories.ownership import owned
 from app.domain.exceptions import missing
 from app.domain.files import validate_header
+from app.domain.gif import require_static_gif
 from app.services.storage.objects import LOCAL, path_of, publish, verify
 
 
 async def prepare(rt: Runtime, files: list[Resource]):
     for row in files:
-        if not row.digest or (
+        cached = (
             not row.remote.startswith(LOCAL)
             and row.remote_expires_at
             and row.remote_expires_at > datetime.now(UTC) + timedelta(minutes=1)
-        ):
+        )
+        if not row.digest or (cached and row.mime != "image/gif"):
             continue
         path = await asyncio.to_thread(path_of, rt.cfg, row)
         await asyncio.to_thread(verify, path, row.digest)
@@ -35,7 +37,11 @@ async def prepare(rt: Runtime, files: list[Resource]):
             await file.seek(0)
             if mime == "text/plain":
                 await inspect_text(file)
-            reference = await upload(rt.ai, file, row.name, mime, row.size)
+            if mime == "image/gif":
+                await asyncio.to_thread(require_static_gif, handle)
+            if cached:
+                continue
+            reference = await upload(rt.ai, handle, row.name, mime, row.size)
         finally:
             await asyncio.to_thread(handle.close)
         async with rt.db.begin() as db:

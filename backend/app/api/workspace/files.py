@@ -10,6 +10,7 @@ from app.core.dependencies import RT, User
 from app.core.rate_limit import throttle
 from app.domain.exceptions import Fault
 from app.domain.storage import Category
+from app.schemas.common import Problem
 from app.schemas.workspace.files import FileView
 from app.schemas.workspace.retention import Keep
 
@@ -19,6 +20,7 @@ router = APIRouter(prefix="/files", tags=["files"])
 @router.post(
     "",
     status_code=201,
+    responses={413: {"model": Problem}, 415: {"model": Problem}, 422: {"model": Problem}},
     openapi_extra={
         "requestBody": {
             "required": True,
@@ -54,7 +56,20 @@ async def metadata(rt: RT, user: User, id: UUID) -> FileView:
     return await use_cases.metadata(rt, user, id)
 
 
-@router.get("/{id}/content")
+@router.get(
+    "/{id}/content",
+    response_class=ManagedStream,
+    responses={
+        200: {
+            "headers": {"Content-Disposition": {"schema": {"type": "string"}}},
+            "content": {
+                "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
+            },
+        },
+        404: {"model": Problem},
+        409: {"model": Problem},
+    },
+)
 async def content(rt: RT, user: User, id: UUID):
     filename, chunks = await use_cases.open_content(rt, user, id)
     first = await anext(chunks, b"")

@@ -1,7 +1,7 @@
 import { Confirm } from '@shared/Confirm';
 import { useState } from 'react';
 import { z } from 'zod';
-import { change, explain, type Attachment, type Session } from '@shared/api';
+import { change, explain, type ReusableFile, type Session } from '@shared/api';
 import { MessageFiles } from '../chat/FileGallery';
 
 import { usage, size, type Category } from './storageReport';
@@ -20,7 +20,7 @@ export function Library({
   category,
 }: {
   session: Session;
-  attach?: (f: Attachment) => void;
+  attach?: (f: ReusableFile) => void;
   category?: Category;
   projectId?: string;
 }) {

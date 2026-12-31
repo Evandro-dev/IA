@@ -4,6 +4,8 @@ from typing import Literal
 
 from app.domain.types import Mode
 
+SHORT_CONTEXT_TOKENS = 272_000
+
 
 @dataclass(frozen=True)
 class Model:
@@ -15,10 +17,15 @@ class Model:
     window: int = 1050000
 
     def estimate(self, tokens: int, cached: int, written: int, out: int) -> int:
-        """Microdólares, contexto curto, tabela Standard e cache de 30 minutos."""
+        """Microdólares de tokens em Standard, cache de 30 minutos, sem ferramentas."""
+        # The full request changes tier, including the cached part of the input.
+        long_context = tokens > SHORT_CONTEXT_TOKENS
+        input_factor = 2 if long_context else 1
+        output_factor = Decimal("1.5") if long_context else Decimal(1)
         normal = max(0, tokens - cached - written)
         return round(
-            normal * self.input + cached * self.cached + written * self.write + out * self.output
+            (normal * self.input + cached * self.cached + written * self.write) * input_factor
+            + out * self.output * output_factor
         )
 
 

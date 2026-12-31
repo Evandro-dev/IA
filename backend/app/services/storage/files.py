@@ -17,6 +17,7 @@ from app.db.repositories.resources import add_resource
 from app.db.repositories.storage import lock
 from app.domain.exceptions import Fault, missing
 from app.domain.files import validate_header
+from app.domain.gif import require_static_gif
 from app.domain.storage import Category
 from app.domain.uploads import IncomingFile
 from app.schemas.workspace.files import FileView
@@ -56,7 +57,9 @@ async def store(file: IncomingFile, user: Principal, rt: Runtime) -> FileView:
         return FileView.model_validate(item)
     async with rt.db.begin() as db:
         await locked(db, rt.cfg, user.id, user.session)
-    remote = await upload(rt.ai, file, name, mime, size)
+    if mime == "image/gif":
+        await asyncio.to_thread(require_static_gif, file.file)
+    remote = await upload(rt.ai, file.file, name, mime, size)
     item = Resource(
         owner=user.id,
         remote=remote,

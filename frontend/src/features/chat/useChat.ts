@@ -14,7 +14,7 @@ import {
   type Tool,
   type Chat,
   type Capabilities,
-  type Attachment,
+  type ReusableFile,
 } from '@shared/api';
 import { getComposerState, setComposerText } from './composer/composerStore';
 
@@ -40,7 +40,7 @@ export function useChat(
   const [invalid, setInvalid] = useState(false);
   const [older, setOlder] = useState(false);
   const [draft, setDraft] = useState(0);
-  const [reuse, setReuse] = useState<Attachment[]>([]);
+  const [reuse, setReuse] = useState<ReusableFile[]>([]);
   const [revision, setRevision] = useState(0);
   const drafts = useRef(new Map<string, string>());
   const active = useRef('');
@@ -139,7 +139,7 @@ export function useChat(
     home(true);
     channel.current?.postMessage({ logout: true });
   }
-  const owner = session?.id ?? session?.username;
+  const owner = session?.id;
   const { blocker, home, newChat, acceptedRoute, returnPath } = useChatRoute({
     owner,
     active,
@@ -185,7 +185,7 @@ export function useChat(
     const tick = setTimeout(() => void load(current.id), 4000);
     return () => clearTimeout(tick);
   }, [current, busy, loading]);
-  function attach(f: Attachment) {
+  function attach(f: ReusableFile) {
     setReuse((prev) => (prev.some((x) => x.id === f.id) ? prev : [...prev, f]));
   }
   async function submit(files: File[], tools: Tool[]) {

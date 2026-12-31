@@ -163,19 +163,6 @@ class PlatformFixture(unittest.IsolatedAsyncioTestCase):
                         404, json={"error": {"code": "not_found", "message": "absent"}}
                     )
                 return http.Response(200, json={"id": "file_1", "deleted": True, "object": "file"})
-            if path.endswith("/uploads"):
-                return http.Response(200, json={"id": "upload_1", "status": "pending"})
-            if path.endswith("/parts"):
-                if self.quota:
-                    return http.Response(400, json={"error": {"message": "bad part"}})
-                return http.Response(200, json={"id": "part_" + str(len(self.calls))})
-            if path.endswith("/complete"):
-                self.assertEqual(len(json.loads(req.content)["part_ids"]), 2)
-                return http.Response(
-                    200, json={"id": "upload_1", "status": "completed", "file": {"id": "file_big"}}
-                )
-            if path.endswith("/cancel"):
-                return http.Response(200, json={"id": "upload_1", "status": "cancelled"})
             if path.endswith("/containers"):
                 body = json.loads(req.content)
                 self.assertEqual(body["network_policy"], {"type": "disabled"})
@@ -211,6 +198,9 @@ class PlatformFixture(unittest.IsolatedAsyncioTestCase):
             if path.endswith("/content"):
                 return http.Response(200, content=b"sample")
             if path.endswith("/files"):
+                if self.quota:
+                    return http.Response(400, json={"error": {"message": "invalid file"}})
+                self.assertIn(b"user_data", req.content)
                 return http.Response(
                     200,
                     json={
@@ -396,7 +386,9 @@ class Integration(PlatformFixture):
         if not sid:
             self.fail("No session")
         principal = Principal(
-            self.account.id, sid, Identity(username=self.name, admin=False, csrf="test")
+            self.account.id,
+            sid,
+            Identity(id=self.account.id, username=self.name, admin=False, csrf="test"),
         )
         body = Turn(text="example", request_id=uuid4())
         rt = replace(self.rt, provider=self.mock)
@@ -459,18 +451,18 @@ class Integration(PlatformFixture):
         self.assertEqual((await self.client.get(path)).json(), {})
         self.assertEqual(self.calls, [])
 
-    async def test_ordered_upload_and_cancellation(self):
+    async def test_direct_upload_and_rejection(self):
         await self.login()
         self.app.state.runtime = replace(self.rt, provider=self.mock)
         sample = b"%PDF-" + b"x" * (8 * 1024**2)
         files = {"file": ("sample.pdf", sample, "application/pdf")}
         ok = await self.client.post("files", files=files)
         self.assertEqual(ok.status_code, 201, ok.text)
-        self.assertEqual(sum(path.endswith("/parts") for _, path in self.calls), 2)
+        self.assertEqual(self.calls[-1], ("POST", "/v1/files"))
         self.quota = True
         failed = await self.client.post("files", files=files)
         self.assertEqual(failed.status_code, 502, failed.text)
-        self.assertEqual(self.calls[-1], ("POST", "/v1/uploads/upload_1/cancel"))
+        self.assertEqual(self.calls[-1], ("POST", "/v1/files"))
 
     async def test_stale_worker_result_does_not_replace_cancellation(self):
         await self.login()

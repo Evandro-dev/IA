@@ -9,6 +9,7 @@ import {
   type Message,
   type Item,
   type Attachment,
+  type ReusableFile,
   type Chat,
   type Tool,
   type Session,
@@ -22,7 +23,7 @@ type Turn = {
   session: Session;
   project?: Item;
   current?: Chat;
-  reuse: Attachment[];
+  reuse: ReusableFile[];
   request: RefObject<AbortController | null>;
   retry: RefObject<Retry | null>;
   setRows: Dispatch<SetStateAction<Message[]>>;
@@ -66,7 +67,7 @@ export async function submitTurn({
   setBusy(true);
   setError('');
   const ids: string[] = [];
-  const attachments = [...reuse];
+  const attachments: Attachment[] = [...reuse];
   let sent = false;
   let accepted = false;
   let answer = '';

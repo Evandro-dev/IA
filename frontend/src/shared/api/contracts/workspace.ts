@@ -1,6 +1,11 @@
 import { z } from 'zod';
 export const item = z.object({ id: z.uuid(), title: z.string() });
 export const file = z.object({ id: z.uuid(), name: z.string() });
+export const reusableFile = file.extend({
+  size: z.number().int().nonnegative(),
+  mime: z.string().optional(),
+});
+export type ReusableFile = z.infer<typeof reusableFile>;
 export const task = z.object({
   id: z.uuid(),
   kind: z.string(),

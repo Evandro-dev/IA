@@ -8,10 +8,11 @@ from starlette.responses import JSONResponse, Response
 
 from app.ai.gateway import upstream
 from app.domain.exceptions import Fault
+from app.schemas.common import Problem
 
 
 def problem(status: int, code: str, message: str):
-    return JSONResponse({"code": code, "message": message}, status_code=status)
+    return JSONResponse(Problem(code=code, message=message).model_dump(), status_code=status)
 
 
 def install(app: FastAPI):

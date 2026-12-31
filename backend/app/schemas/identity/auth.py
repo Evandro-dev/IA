@@ -21,7 +21,7 @@ class Login(BaseModel):
 
 
 class Identity(BaseModel):
-    id: UUID | None = None
+    id: UUID
     display_name: str | None = None
     expires_at: datetime | None = None
     method: str = "password"

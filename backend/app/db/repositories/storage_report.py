@@ -36,6 +36,7 @@ def reference(r: Resource):
         "id": r.id,
         "name": r.name,
         "size": r.size,
+        "mime": r.mime,
         "conversation_id": r.conversation_id,
         "project_id": r.project_id,
         "state": "project"

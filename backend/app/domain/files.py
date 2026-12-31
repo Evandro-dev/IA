@@ -1,8 +1,19 @@
 import re
+from collections.abc import Sequence
 from pathlib import PurePath
 
 from .exceptions import Fault
 from .formats import SUPPORTED_FORMATS, validate_mime_type_for_purpose
+from .references import RemoteFile
+
+MAX_DOCUMENT_BYTES = 50_000_000
+
+
+def validate_documents(files: Sequence[RemoteFile]) -> None:
+    sizes = [item.size for item in files if not item.mime.startswith("image/")]
+    if any(size >= MAX_DOCUMENT_BYTES for size in sizes) or sum(sizes) > MAX_DOCUMENT_BYTES:
+        raise Fault(413, "document_size", "Use menos de 50 MB por documento e até 50 MB no total.")
+
 
 SIGNATURES = {
     ".pdf": (b"%PDF-", "application/pdf"),

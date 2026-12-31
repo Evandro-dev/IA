@@ -24,12 +24,24 @@ export async function consume(
     .pipeThrough(
       new EventSourceParserStream({ onError: 'terminate', maxBufferSize: 4 * 1024 * 1024 }),
     );
+  let opened = false;
+  let terminal: z.infer<typeof details> | undefined;
   for await (const event of events) {
     const data = parseEvent(event.data);
+    if (
+      terminal ||
+      (opened && event.event === 'ready') ||
+      (!opened && ['delta', 'activity', 'recovery', 'completed'].includes(event.event ?? ''))
+    ) {
+      throw new Error('Sequência inválida de eventos. Confira o histórico da conversa.');
+    }
     switch (event.event) {
-      case 'ready':
-        started?.(ready.parse(data));
+      case 'ready': {
+        const info = ready.parse(data);
+        opened = true;
+        started?.(info);
         break;
+      }
       case 'delta':
         delta(deltaEvent.parse(data).text);
         break;
@@ -42,9 +54,11 @@ export async function consume(
       case 'error':
         throw new Error(errorMessage(data));
       case 'completed':
-        return details.parse(data);
+        terminal = details.parse(data);
+        break;
     }
   }
+  if (terminal) return terminal;
   throw new Error('O fluxo terminou antes da confirmação.');
 }
 export async function stream(

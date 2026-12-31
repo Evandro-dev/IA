@@ -5,6 +5,7 @@ from app.ai.catalog import MODES
 from app.core.principal import Principal
 from app.core.runtime import Runtime
 from app.domain.exceptions import missing
+from app.domain.files import MAX_DOCUMENT_BYTES
 
 
 async def lookup(rt: Runtime, user: Principal, request_id: UUID):
@@ -32,4 +33,5 @@ def capabilities(rt: Runtime, user: Principal):
         "image": cfg.openai_image_generation,
         "file_search": bool(cfg.openai_vector_store_ids and user.identity.admin),
         "max_mb": cfg.max_upload_mb,
+        "max_document_bytes": MAX_DOCUMENT_BYTES if cfg.openai_enabled else None,
     }

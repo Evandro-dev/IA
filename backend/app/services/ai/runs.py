@@ -16,6 +16,7 @@ from app.db.repositories.resources import add_resource
 from app.db.repositories.runs import add_run
 from app.db.repositories.tasks import add_task
 from app.domain.exceptions import Fault, missing
+from app.domain.files import validate_documents
 from app.schemas.ai.responses import FirstTurn, Turn
 from app.services.ai.context import build
 from app.services.identity.sessions import locked
@@ -77,6 +78,8 @@ async def begin(rt: Runtime, user: Principal, id: UUID | None, body: Turn):
             files.append(item)
         if sum(f.size for f in files) > rt.cfg.max_upload_mb * 1024**2:
             raise Fault(413, "size", "Os anexos excedem o limite por tarefa.")
+        if not rt.cfg.simulated and not body.code:
+            validate_documents(files)
         if not body.text and files and isinstance(body, FirstTurn):
             chat.title = files[0].name[:120]
         if rt.provider is None and not rt.cfg.simulated:
