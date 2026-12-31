@@ -2,13 +2,14 @@
 
 import os
 import platform
+import re
 import shutil
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
 from . import snapshots
-from .runtime import CACHE, AuditError, run
+from .runtime import CACHE, AuditError, execute
 from .snapshots import (
     MAX_SPEC,
     RAW,
@@ -33,6 +34,14 @@ ARCHIVES = {
 }
 
 
+class DownloadError(AuditError):
+    """Include only the stage and numeric codes. No URLs, response text or headers."""
+
+    def __init__(self, status: int, code: int, *, metadata: bool, release: bool):
+        stage = "metadados" if metadata else "comparador" if release else "referência"
+        super().__init__(f"Coleta de {stage} indisponível (HTTP {status}, curl {code}).")
+
+
 def download(url, size, *, release=False):
     curl = shutil.which("curl.exe" if os.name == "nt" else "curl")
     require(curl, "Instale curl para obter referências públicas.")
@@ -48,6 +57,10 @@ def download(url, size, *, release=False):
             "10",
             "--max-time",
             "60",
+            "--retry",
+            "2",
+            "--retry-max-time",
+            "15",
             "--max-filesize",
             str(size),
             "--output",
@@ -57,10 +70,24 @@ def download(url, size, *, release=False):
         ]
         if release:
             args.extend(["--location", "--proto-redir", "=https", "--max-redirs", "3"])
-        status = run(
-            [*args, url], tmp, "Coleta pública falhou. Verifique rede, TLS e limites do GitHub."
+        metadata = bool(
+            not release and re.fullmatch(re.escape(GITHUB) + r"/commits/(main|[0-9a-f]{40})", url)
         )
-        require(status == b"200", "Resposta HTTP inesperada na coleta pública.")
+        payload = None
+        if metadata and os.getenv("GITHUB_ACTIONS") == "true":
+            token = os.getenv("ORION_REFERENCE_TOKEN")
+            if token:
+                require(
+                    re.fullmatch(r"[A-Za-z0-9._-]{1,4096}", token), "Token de execução inválido."
+                )
+                # A read-only job token is passed via stdin to this exact API endpoint only.
+                # Do not follow redirects or propagate it to any other subprocess.
+                args.extend(["--header", "@-"])
+                payload = f"Authorization: Bearer {token}\n".encode("ascii")
+        result = execute([*args, url], tmp, "Coleta pública indisponível.", payload=payload)
+        if result.returncode or result.stdout != b"200":
+            status = int(result.stdout) if re.fullmatch(rb"[0-9]{3}", result.stdout) else 0
+            raise DownloadError(status, result.returncode, metadata=metadata, release=release)
         return read(Path(tmp) / "payload", size)
 
 

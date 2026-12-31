@@ -76,6 +76,9 @@ def main(argv=None):
             guard_index()
             return 0
         return watch() if args.command == "watch" else check()
+    except sources.DownloadError as exc:
+        summarize(f"Erro operacional. {exc}")
+        return 2
     except AuditError, OSError, ValueError, TypeError, KeyError, AttributeError, IndexError:
         summarize("Erro operacional. Verifique a integridade, a rede e o provisionamento.")
         return 2

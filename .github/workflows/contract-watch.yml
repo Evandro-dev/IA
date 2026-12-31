@@ -24,4 +24,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/contracts
       - name: Comparar apenas revisões novas e registrar o resumo
+        env:
+          ORION_REFERENCE_TOKEN: ${{ github.token }}
         run: uv run --project backend --no-sync python -B -m tools.contracts.ci watch

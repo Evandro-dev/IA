@@ -87,7 +87,33 @@ class AutomationTests(unittest.TestCase):
             self.assertIn("novos bloqueios 1", self.log.getvalue())
             self.assertNotIn("private", self.log.getvalue())
 
-    def test_unpublished_workflows_require_opt_in_and_use_pinned_actions(self):
+    def test_job_token_is_confined_to_public_commit_metadata(self):
+        value = "synthetic-read-only"
+        denied = SimpleNamespace(returncode=22, stdout=b"403")
+        with (
+            patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "ORION_REFERENCE_TOKEN": value}),
+            patch.object(sources, "execute", return_value=denied) as run,
+            patch.object(sources.shutil, "which", return_value="curl"),
+            patch.object(ci, "load", return_value=SimpleNamespace(manifest={"commit": SHA})),
+        ):
+            self.assertEqual(ci.main(["watch"]), 2)
+            self.assertIn("HTTP 403", self.log.getvalue())
+            self.assertNotIn(value, self.log.getvalue())
+            self.assertNotIn(value, str(run.call_args.args))
+            self.assertNotIn("--location", run.call_args.args[0])
+            self.assertEqual(
+                run.call_args.kwargs["payload"], f"Authorization: Bearer {value}\n".encode()
+            )
+            for route, release in (
+                (sources.GITHUB + "/commits/main", True),
+                (sources.GITHUB + "/commits/main?other", False),
+                ("https://raw.githubusercontent.com/example", False),
+            ):
+                with self.assertRaises(sources.DownloadError):
+                    sources.download(route, 100, release=release)
+                self.assertIsNone(run.call_args.kwargs["payload"])
+
+    def test_workflows_require_opt_in_and_use_pinned_actions(self):
         for name, gate in (
             ("contracts", "ORION_CONTRACT_CI"),
             ("contract-watch", "ORION_CONTRACT_WATCH"),
