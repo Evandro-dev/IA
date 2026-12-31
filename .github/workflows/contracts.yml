@@ -1,0 +1,44 @@
+name: Contratos do Orion
+on:
+  workflow_dispatch:
+  push:
+    paths: ['backend/**', 'frontend/**', 'tools/**', '.gitattributes', '.github/actions/contracts/**', '.github/workflows/contracts.yml']
+  pull_request:
+    paths: ['backend/**', 'frontend/**', 'tools/**', '.gitattributes', '.github/actions/contracts/**', '.github/workflows/contracts.yml']
+
+permissions:
+  contents: read
+concurrency:
+  group: contracts-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || vars.ORION_CONTRACT_CI == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/contracts
+      - name: Preparar comparador fixado
+        run: uv run --project backend --no-sync python -B -m tools.contracts setup
+      - name: Validar auditor e contratos offline
+        env:
+          UV_OFFLINE: 'true'
+        run: |
+          set -euo pipefail
+          uv run --project backend --no-sync ruff check tools
+          uv run --project backend --no-sync ruff format --check tools
+          uv run --project backend --no-sync ty check tools/contracts --python backend/.venv --extra-search-path backend
+          uv run --project backend --no-sync python -B -m unittest discover -s tools/contracts/tests
+          (cd backend && WORK_MODE=test AI_PROVIDER=disabled OPENAI_ENABLED=false uv run --no-sync python -B -m unittest tests.test_provider_boundaries)
+          uv run --project backend --no-sync python -B -m tools.contracts.ci check

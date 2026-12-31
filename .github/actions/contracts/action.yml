@@ -1,0 +1,36 @@
+name: Ambiente de contratos
+description: Instala apenas as ferramentas fixadas para o auditor local
+runs:
+  using: composite
+  steps:
+    - name: Examinar checkout sem imprimir credenciais
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        package="$RUNNER_TEMP/gitleaks.tar.gz"
+        curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+          --max-filesize 33554432 --max-time 60 --max-redirs 3 \
+          https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$package"
+        echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $package" | sha256sum -c -
+        tar -xzf "$package" -C "$RUNNER_TEMP" gitleaks
+        cd "$RUNNER_TEMP"
+        ./gitleaks dir --ignore-gitleaks-allow --no-banner --redact=100 --log-level error "$GITHUB_WORKSPACE"
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '26.15.1'
+        package-manager-cache: false
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: '0.14.0'
+        python-version: '3.15.3'
+        enable-cache: false
+    - name: Instalar dependências com os locks do repositório
+      shell: bash
+      run: |
+        set -euo pipefail
+        uv sync --project backend --locked --no-build
+        uv run --project backend --no-sync python -B -m tools.contracts.ci guard
+        npm install --global npm@12.2.3 --ignore-scripts --no-fund --no-audit
+        npm ci --prefix frontend --ignore-scripts --no-fund --no-audit
+        npm ci --prefix tools/contracts/generator --ignore-scripts --no-fund --no-audit
